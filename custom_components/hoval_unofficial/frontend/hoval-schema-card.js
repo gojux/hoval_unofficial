@@ -47,6 +47,10 @@ const TEXT = {
     heat: "Heat 24 h",
     electricity: "Electricity 24 h",
     runtime: "Runtime 24 h",
+    defrosts: "Defrosts 24 h",
+    heating_share: "Heating 24 h",
+    hot_water_share: "Hot water 24 h",
+    cooling_share: "Cooling 24 h",
     gives_heat: "Gives off heat",
     not_found: "No loaded Hoval integration found.",
     editor_title: "Title",
@@ -90,6 +94,10 @@ const TEXT = {
     heat: "Wärme 24 h",
     electricity: "Strom 24 h",
     runtime: "Laufzeit 24 h",
+    defrosts: "Abtauungen 24 h",
+    heating_share: "Heizen 24 h",
+    hot_water_share: "Warmwasser 24 h",
+    cooling_share: "Kühlen 24 h",
     gives_heat: "Gibt Wärme ab",
     not_found: "Keine geladene Hoval-Integration gefunden.",
     editor_title: "Titel",
@@ -122,7 +130,8 @@ const UNUSABLE = ["unavailable", "unknown", "", undefined, null];
 
 // Values the footer can show: a sensor's state or, with "change", what a
 // counter gained within the last 24 hours (from the long-term statistics,
-// converted to "units").
+// converted to "units", multiplied by "scale" if given). The compressor's
+// runtime per mode is shown as its share of the 24 hours.
 const FOOTER_VALUES = {
   outdoor: { entity: (s) => s.heat_pump.outdoor },
   power_input: { entity: (s) => s.heat_pump.electrical_power, digits: 2 },
@@ -140,6 +149,19 @@ const FOOTER_VALUES = {
   runtime: {
     entity: (s) => s.entities.operating_hours_heat_generator,
     change: { units: { duration: "h" }, unit: "h", digits: 0 },
+  },
+  defrosts: { entity: (s) => s.entities.defrost_cycles, change: { digits: 0 } },
+  heating_share: {
+    entity: (s) => s.entities.compressor_runtime_heating,
+    change: { units: { duration: "h" }, scale: 100 / 24, unit: "%", digits: 0 },
+  },
+  hot_water_share: {
+    entity: (s) => s.entities.compressor_runtime_hot_water,
+    change: { units: { duration: "h" }, scale: 100 / 24, unit: "%", digits: 0 },
+  },
+  cooling_share: {
+    entity: (s) => s.entities.compressor_runtime_cooling,
+    change: { units: { duration: "h" }, scale: 100 / 24, unit: "%", digits: 0 },
   },
 };
 const FOOTER_DEFAULT = ["outdoor", "power_input", "cop", "starts"];
@@ -297,7 +319,7 @@ class HovalSchemaCard extends HTMLElement {
             };
             if (def.change.units) msg.units = def.change.units;
             const result = await this._hass.callWS(msg);
-            changes[key] = typeof result.change === "number" ? result.change : null;
+            changes[key] = typeof result.change === "number" ? result.change * (def.change.scale || 1) : null;
           } catch (err) {
             changes[key] = null;
           }

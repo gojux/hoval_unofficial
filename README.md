@@ -122,6 +122,15 @@ You can change the connection later via the entry's three-dot menu →
   mode" / "Defrost" / "Frost protection") and its error code ("No error" or
   the code shown on the controller, e.g. "W11", "B01" or "E01"). Buffer temperatures where a buffer
   sensor is found, see [Buffer sensors](#buffer-sensors).
+- **Defrost cycles and compressor runtime** — counted by the integration
+  from the heat pump's status, as the controller has no counter for them:
+  **Defrost cycles** (each change to "Defrost"; not with the ECR461
+  controller, which doesn't report defrosting) and the compressor's runtime
+  in **heating**, **hot water** and **cooling** (each counted while the
+  status is that mode; cooling is enabled once cooling is turned on). They
+  only count while Home Assistant runs and are kept across restarts. With
+  their long-term statistics they can be used e.g. for a warning after many
+  defrosts or for the share of a day the heat pump heats.
 - **Diagnostic sensors**, disabled by default — per heating circuit its
   control strategy (e.g. "Weather-compensated with room influence") and its
   current status (e.g. "Normal heating" or "Smart Grid preferred operation,
@@ -577,8 +586,11 @@ The card's settings can be set in the card editor's form (or in YAML):
   controller, which has no energy meters, `outdoor`, `runtime` and
   `starts`. Also available:
   `spf` (seasonal performance factor) and, each within the last 24 hours,
-  `heat` (heat quantity), `electricity` (electrical energy) and `runtime`
-  (operating hours). The values within the last 24 hours come from the
+  `heat` (heat quantity), `electricity` (electrical energy), `runtime`
+  (operating hours), `defrosts` (defrost cycles) and `heating_share`,
+  `hot_water_share` and `cooling_share` (the share of the 24 hours the
+  compressor ran in that mode, in %; see
+  [What you get](#what-you-get)). The values within the last 24 hours come from the
   long-term statistics, which are updated hourly. A value whose entity is
   disabled is left out; an empty list leaves the footer out.
 - **Further entities in the footer** (`footer_entities`) — any other
@@ -641,9 +653,10 @@ It has four views:
   heating circuits and Smart Grid, if enabled), the heat generator and
   buffer temperatures, each heating circuit's flow and room temperatures,
   hot water, and power and modulation.
-- **Energy** — heat, electricity and compressor starts per day over the
-  last 30 days, and the counters (heat quantities, energy, operating hours,
-  switching cycles, SPF).
+- **Energy** — heat, electricity, compressor starts, compressor runtime
+  (heating, hot water, cooling) and defrosts per day over the last 30 days,
+  and the counters (heat quantities, energy, operating hours, switching
+  cycles, defrost cycles, compressor runtime, SPF).
 - **Settings & diagnostics** — the entities of each heating circuit, Smart
   Grid, and every other entity of the integration that no other view shows.
 

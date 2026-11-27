@@ -1290,7 +1290,11 @@ def constant_control_enabled(options: Mapping[str, Any], hc: HeatingCircuit) -> 
 
 # Always created, since the controller can also cool without the integration;
 # enabled once cooling is turned on.
-COOLING_SENSOR_KEYS: tuple[str, ...] = ("current_cooling_power", "cooling_energy")
+COOLING_SENSOR_KEYS: tuple[str, ...] = (
+    "current_cooling_power",
+    "cooling_energy",
+    "compressor_runtime_cooling",
+)
 
 
 def cooling_enabled(options: Mapping[str, Any]) -> bool:
@@ -1711,6 +1715,29 @@ HEAT_PUMP_STATUS_OPTIONS: list[str] = [
     ),
     HEAT_PUMP_STATUS_UNKNOWN,
 ]
+
+# Counted by the integration from the heat pump status, as no register holds
+# them: the defrost cycles (WFA only, the ECR461 has no defrost status) and
+# the compressor's runtime per operating mode, by key -> the status keys that
+# count as that mode. Lead and run-on times have status codes of their own,
+# so these statuses mean the compressor is running.
+DEFROST_CYCLES_KEY = "defrost_cycles"
+HEAT_PUMP_STATUS_DEFROST = "defrost"
+COMPRESSOR_RUNTIME_HEATING_KEY = "compressor_runtime_heating"
+COMPRESSOR_RUNTIME_HOT_WATER_KEY = "compressor_runtime_hot_water"
+COMPRESSOR_RUNTIME_COOLING_KEY = "compressor_runtime_cooling"
+COMPRESSOR_RUNTIME_STATUSES: dict[str, frozenset[str]] = {
+    COMPRESSOR_RUNTIME_HEATING_KEY: frozenset({HEAT_PUMP_STATUS_HEATING}),
+    COMPRESSOR_RUNTIME_HOT_WATER_KEY: frozenset({"hot_water"}),
+    COMPRESSOR_RUNTIME_COOLING_KEY: frozenset(
+        {"active_cooling", "active_cooling_passive_cooling_dhw"}
+    ),
+}
+
+
+def defrost_status_present(options: Mapping[str, Any]) -> bool:
+    """Whether the controller reports defrosting as a status (WFA)."""
+    return HEAT_PUMP_STATUS_DEFROST in HEAT_PUMP_STATUS_MAPS[heat_pump_controller(options)].values()
 
 # Sensors whose values come from the heat pump's energy meters. The ECR461
 # has none, so they read 0 there and are created disabled.

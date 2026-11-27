@@ -449,6 +449,18 @@
       "switching_cycles_heat_generator": {
         "name": "Switching cycles heat generator"
       },
+      "defrost_cycles": {
+        "name": "Defrost cycles"
+      },
+      "compressor_runtime_heating": {
+        "name": "Compressor runtime heating"
+      },
+      "compressor_runtime_hot_water": {
+        "name": "Compressor runtime hot water"
+      },
+      "compressor_runtime_cooling": {
+        "name": "Compressor runtime cooling"
+      },
       "heat_generator_target_temp": {
         "name": "Heat generator target temperature"
       },

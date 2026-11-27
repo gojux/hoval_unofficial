@@ -30,6 +30,9 @@ const TEXT = {
     heat_per_day: "Heat per day",
     electricity_per_day: "Electricity per day",
     starts_per_day: "Starts per day",
+    runtime_per_day: "Compressor runtime per day",
+    defrosts_per_day: "Defrosts per day",
+    defrosts: "Defrosts",
     counters: "Counters",
     status: "Status",
     heat_generator_buffer: "Heat generator & buffer",
@@ -74,6 +77,9 @@ const TEXT = {
     heat_per_day: "Wärme pro Tag",
     electricity_per_day: "Strom pro Tag",
     starts_per_day: "Starts pro Tag",
+    runtime_per_day: "Kompressorlaufzeit pro Tag",
+    defrosts_per_day: "Abtauungen pro Tag",
+    defrosts: "Abtauungen",
     counters: "Zählerstände",
     status: "Status",
     heat_generator_buffer: "Wärmeerzeuger & Puffer",
@@ -131,6 +137,10 @@ const COUNTER_KEYS = [
   "operating_hours_heat_generator_above_50",
   "switching_cycles_heat_generator",
   "switching_cycles_heat_generator_above_50",
+  "defrost_cycles",
+  "compressor_runtime_heating",
+  "compressor_runtime_hot_water",
+  "compressor_runtime_cooling",
 ];
 // Values of a circuit that its settings card leaves out: the history view
 // shows the temperatures, and the mixing valve goes to the diagnostics.
@@ -254,6 +264,13 @@ function buildViews(schema, hass, t) {
       [row(e("total_electrical_energy_heat_generator"), t("heat_pump"))], ENERGY_DAYS)]),
     section(1, [statistics(t("starts_per_day"),
       [row(e("switching_cycles_heat_generator"), t("starts"))], ENERGY_DAYS)]),
+    section(1, [statistics(t("runtime_per_day"), [
+      row(e("compressor_runtime_heating"), t("heating")),
+      row(e("compressor_runtime_hot_water"), t("hot_water")),
+      row(e("compressor_runtime_cooling"), t("cooling")),
+    ], ENERGY_DAYS)]),
+    section(1, [statistics(t("defrosts_per_day"),
+      [row(e("defrost_cycles"), t("defrosts"))], ENERGY_DAYS)]),
     section(1, [entitiesCard(t("counters"), list(...COUNTER_KEYS).map((id) => row(id)))]),
   ]);
 

@@ -433,6 +433,18 @@
       "switching_cycles_heat_generator": {
         "name": "Schaltzyklen Wärmeerzeuger"
       },
+      "defrost_cycles": {
+        "name": "Abtauvorgänge"
+      },
+      "compressor_runtime_heating": {
+        "name": "Kompressorlaufzeit Heizen"
+      },
+      "compressor_runtime_hot_water": {
+        "name": "Kompressorlaufzeit Warmwasser"
+      },
+      "compressor_runtime_cooling": {
+        "name": "Kompressorlaufzeit Kühlen"
+      },
       "heat_generator_target_temp": {
         "name": "Wärmeerzeuger Soll-Temperatur"
       },

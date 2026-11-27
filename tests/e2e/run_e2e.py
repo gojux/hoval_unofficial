@@ -765,6 +765,37 @@ def check_heat_pump_controller(token: str, entry_id: str) -> None:
     print("OK: status codes follow the controller, meter sensors are disabled and enabled")
 
 
+def check_status_counters(token: str, entry_id: str) -> None:
+    """The defrost cycles count each change of the status to defrost, the
+    compressor runtime in heating counts while the status is heating."""
+    defrosts = "_defrost_cycles"
+    runtime = "_compressor_runtime_heating"
+    wait_for_attribute(token, defrosts, lambda s: s["state"] == "0")
+    # The ECR461 check before already counted some heating.
+    before = float(entity_state(token, runtime)["state"])
+    entity_state(token, "_compressor_runtime_hot_water")
+    if any(
+        s["entity_id"].endswith("_compressor_runtime_cooling")
+        for s in request("GET", "/api/states", token=token)
+    ):
+        raise SystemExit("The cooling runtime is enabled although cooling is off")
+    write_sim(HEAT_PUMP_STATUS, 8)
+    wait_for_attribute(token, defrosts, lambda s: s["state"] == "1")
+    write_sim(HEAT_PUMP_STATUS, 1)
+    # Counted in whole minutes, shown in hours.
+    wait_for_attribute(token, runtime, lambda s: float(s["state"]) > before)
+    counted = float(entity_state(token, runtime)["state"])
+    write_sim(HEAT_PUMP_STATUS, 8)
+    wait_for_attribute(token, defrosts, lambda s: s["state"] == "2")
+    write_sim(HEAT_PUMP_STATUS, 0)
+    # Kept across a reload.
+    request("POST", f"/api/config/config_entries/entry/{entry_id}/reload", token=token)
+    wait_until_polling(token)
+    wait_for_attribute(token, defrosts, lambda s: s["state"] == "2")
+    wait_for_attribute(token, runtime, lambda s: float(s["state"]) >= counted)
+    print("OK: defrost cycles and compressor runtime are counted and kept across a reload")
+
+
 def check_dhw_bottom_sensor(token: str, entry_id: str) -> None:
     """The hot water tank's bottom sensor reads 0 without the sensor; it is
     found when the installation options are saved, e.g. after fitting it."""
@@ -1493,6 +1524,7 @@ def main() -> None:
     check_schema_card(token, entry_id)
     check_connection_options(token, entry_id)
     check_heat_pump_controller(token, entry_id)
+    check_status_counters(token, entry_id)
     check_dhw_bottom_sensor(token, entry_id)
     check_sending(token, entry_id)
     check_reading_room_sensor(token, entry_id)

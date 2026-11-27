@@ -1,12 +1,19 @@
 """Sensor entities for the Heat Pump Modbus integration."""
 from __future__ import annotations
 
+import time
+from decimal import Decimal
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import (
+    RestoreSensor,
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EntityCategory, UnitOfTime
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -15,7 +22,15 @@ from .const import (
     BUFFER_MODULE_SENSOR_REGISTERS,
     BUFFER_MODULE_TEMP_REGISTERS,
     BUFFER_SENSOR_REGISTER,
+    COMPRESSOR_RUNTIME_COOLING_KEY,
+    COMPRESSOR_RUNTIME_HEATING_KEY,
+    COMPRESSOR_RUNTIME_HOT_WATER_KEY,
+    COMPRESSOR_RUNTIME_STATUSES,
     CONF_BUFFER_SENSOR,
+    DEFROST_CYCLES_KEY,
+    HEAT_PUMP_STATUS_DEFROST,
+    defrost_status_present,
+    dhw_present,
     CIRCUIT_SENSOR_KEYS,
     DHW_BOTTOM_TEMP_REGISTER,
     dhw_bottom_sensor,
@@ -116,6 +131,24 @@ async def async_setup_entry(
     )
     entities.extend(
         HovalHeatingCircuitStatusSensor(coordinator, entry, hc) for hc in circuits
+    )
+    if defrost_status_present(entry.options):
+        entities.append(HovalDefrostCyclesSensor(coordinator, entry))
+    entities.append(
+        HovalCompressorRuntimeSensor(coordinator, entry, COMPRESSOR_RUNTIME_HEATING_KEY)
+    )
+    if dhw_present(entry.options):
+        entities.append(
+            HovalCompressorRuntimeSensor(
+                coordinator, entry, COMPRESSOR_RUNTIME_HOT_WATER_KEY
+            )
+        )
+    # Always created, as the controller can also cool without the
+    # integration; enabled once cooling is turned on.
+    entities.append(
+        HovalCompressorRuntimeSensor(
+            coordinator, entry, COMPRESSOR_RUNTIME_COOLING_KEY, enabled=cooling
+        )
     )
     if coordinator.flow_setpoint_raise is not None:
         entities.append(
@@ -435,3 +468,132 @@ class HovalFlowSetpointRaiseSuggestionSensor(
         if suggestion is None:
             return None
         return {"mode": suggestion.mode, **suggestion.attributes}
+
+
+class _HovalStatusCounter(CoordinatorEntity[HovalModbusCoordinator], RestoreSensor):
+    """A value the integration counts from the heat pump status on every
+    poll, as no register holds it. Kept across restarts; only counts while
+    Home Assistant runs."""
+
+    _attr_has_entity_name = True
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    def __init__(
+        self, coordinator: HovalModbusCoordinator, entry: ConfigEntry, key: str
+    ) -> None:
+        super().__init__(coordinator, context=[HEAT_PUMP_STATUS_REGISTER.key])
+        self._options = entry.options
+        self._attr_unique_id = f"{entry.entry_id}_{key}"
+        self._attr_translation_key = key
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            manufacturer="Hoval (Modbus)",
+            model="Heat Pump Controller",
+        )
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if last is not None and isinstance(last.native_value, (int, float, Decimal)):
+            self._restore(float(last.native_value))
+
+    def _restore(self, value: float) -> None:
+        """Continues from the value stored before the restart."""
+        raise NotImplementedError
+
+    def _status(self) -> str | None:
+        """The heat pump status of the last poll; None if it failed."""
+        if not self.coordinator.last_update_success:
+            return None
+        return heat_pump_status(
+            self._options, self.coordinator.data.get(HEAT_PUMP_STATUS_REGISTER.key)
+        )
+
+
+class HovalDefrostCyclesSensor(_HovalStatusCounter):
+    """Counts the defrost cycles: each change of the heat pump status to
+    defrost. A defrost already going on when Home Assistant starts isn't
+    counted, so one isn't counted twice across a restart."""
+
+    _attr_icon = "mdi:snowflake-melt"
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: HovalModbusCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator, entry, DEFROST_CYCLES_KEY)
+        self._count = 0
+        # The last status read; kept while a poll fails, so a defrost going
+        # on across a failed poll is counted once.
+        self._last_status: str | None = None
+
+    def _restore(self, value: float) -> None:
+        self._count = int(value)
+
+    @property
+    def native_value(self) -> int:
+        return self._count
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        status = self._status()
+        if status is not None:
+            if (
+                status == HEAT_PUMP_STATUS_DEFROST
+                and self._last_status is not None
+                and self._last_status != HEAT_PUMP_STATUS_DEFROST
+            ):
+                self._count += 1
+            self._last_status = status
+        super()._handle_coordinator_update()
+
+
+class HovalCompressorRuntimeSensor(_HovalStatusCounter):
+    """The compressor's runtime in an operating mode (see
+    COMPRESSOR_RUNTIME_STATUSES): the time from each poll that read the
+    mode's status to the next poll. Counted in seconds, shown in whole
+    minutes, so the state changes at most once per minute."""
+
+    _attr_icon = "mdi:timer-outline"
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_suggested_unit_of_measurement = UnitOfTime.HOURS
+    _attr_suggested_display_precision = 1
+
+    # Time between two polls counted at most, in poll intervals, so that a
+    # long gap (e.g. polls that failed) isn't counted as runtime.
+    MAX_GAP_INTERVALS = 3
+
+    def __init__(
+        self,
+        coordinator: HovalModbusCoordinator,
+        entry: ConfigEntry,
+        key: str,
+        enabled: bool | None = None,
+    ) -> None:
+        super().__init__(coordinator, entry, key)
+        self._statuses = COMPRESSOR_RUNTIME_STATUSES[key]
+        self._seconds = 0.0
+        # time.monotonic() of the last poll that read the mode's status.
+        self._in_mode_since: float | None = None
+        if enabled is not None:
+            self._attr_entity_registry_enabled_default = enabled
+
+    def _restore(self, value: float) -> None:
+        self._seconds = value * 60
+
+    @property
+    def native_value(self) -> int:
+        return int(self._seconds // 60)
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        now = time.monotonic()
+        if self._in_mode_since is not None:
+            max_gap = self.MAX_GAP_INTERVALS * (
+                self.coordinator.update_interval.total_seconds()
+                if self.coordinator.update_interval
+                else 60
+            )
+            self._seconds += min(now - self._in_mode_since, max_gap)
+        self._in_mode_since = now if self._status() in self._statuses else None
+        super()._handle_coordinator_update()
