@@ -1691,6 +1691,20 @@ HEAT_PUMP_STATUS_MAPS: dict[str, dict[int, str]] = {
 
 # The state while the heat pump heats, on either controller.
 HEAT_PUMP_STATUS_HEATING = "heating_mode"
+# The states of a defrost, and the short steps the heat pump goes through
+# around any restart. A pause in heating that shows a defrost and otherwise
+# only such steps is a defrost (see AutoRaise).
+HEAT_PUMP_STATUS_DEFROST = frozenset({"defrost", "unsuccessful_defrost"})
+HEAT_PUMP_STATUS_RESTART_STEPS = frozenset(
+    {
+        "restart_delay",
+        "condenser_pump_lead_time",
+        "primary_lead_time",
+        "primary_run_on_time",
+        "cold_start",
+        "delay_15s",
+    }
+)
 
 # Fallback key for status codes not in the controller's map (e.g. if the
 # controller reports an undocumented code). Must be included in the

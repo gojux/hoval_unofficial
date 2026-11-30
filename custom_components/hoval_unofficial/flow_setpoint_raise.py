@@ -12,7 +12,9 @@ over the last minutes once the start-up phase is over:
   rising, and the circuit reaches its setpoint. Even at its lowest output the
   heat pump delivers more than the circuit takes, the buffer charges until
   the heat pump switches off. A raise only lifts the temperature level, so
-  the suggestion is the lowest raise.
+  the suggestion is the lowest raise. Above its lowest output, the heat pump
+  is still coming down from catching up (after a defrost or a start): that
+  surplus passes and is not remembered.
 - Balance: the heat generator holds its setpoint. Now the raise decides what
   reaches the circuit. The temperature the circuit could get with the mixing
   valve fully open (its flow temperature if the valve is open, otherwise the
@@ -47,6 +49,9 @@ from typing import Any
 MIN_SETTLE_TIME = timedelta(minutes=5)
 SETTLE_TIME = timedelta(minutes=20)
 MODULATION_MARGIN = 1.0
+# A surplus lasts if the modulation is at most this far above the lowest
+# value seen during a surplus; further up the heat pump can still reduce.
+LASTING_SURPLUS_MARGIN = 5.0
 # Values are judged over this window. A surplus is clear sooner than a
 # balance, so the window must be filled to SURPLUS_MIN_WINDOW before a
 # surplus is decided and to BALANCE_MIN_WINDOW before anything else.
@@ -222,13 +227,21 @@ class FlowSetpointRaiseAdvisor:
             and change >= SURPLUS_RISE
             and deficit < MIXER_OPEN_MIN_DEFICIT
         ):
+            # Not known before the lowest output has been seen: lasting.
+            lasting = (
+                modulation is None
+                or self.lowest_modulation is None
+                or modulation <= self.lowest_modulation + LASTING_SURPLUS_MARGIN
+            )
+            details["lasting_surplus"] = lasting
             if modulation is not None and modulation > 0:
                 self.lowest_modulation = (
                     modulation
                     if self.lowest_modulation is None
                     else min(self.lowest_modulation, modulation)
                 )
-            self._learn(now, outdoor, MIN_RAISE)
+            if lasting:
+                self._learn(now, outdoor, MIN_RAISE)
             return self._result(MIN_RAISE, MODE_SURPLUS, outdoor, current_raise, details)
 
         if span < BALANCE_MIN_WINDOW:
@@ -358,27 +371,126 @@ class FlowSetpointRaiseAdvisor:
         return min(max(value, MIN_RAISE), MAX_RAISE)
 
 
-# Automatic adjustment (AutoRaise): the raise goes down right away when the
-# heat pump has a surplus or clearly needs less, and up only in small steps,
-# once the heat pump has been running for a while, so a single long run
-# doesn't push it up too far.
-AUTO_DOWN_MARGIN = 0.3  # a balance suggestion this far below lowers the raise
-AUTO_UP_MARGIN = 0.1  # a balance suggestion this far above raises it
-AUTO_UP_STEP = 0.2
-AUTO_UP_INTERVAL = timedelta(minutes=10)
-AUTO_MIN_RUN = timedelta(minutes=60)
+# Automatic adjustment (AutoRaise): the raise is regulated on what reaches
+# the circuit. While the circuit stays below its flow setpoint the raise goes
+# up, while it runs above it the raise goes down.
+#
+# The heat pump switches off once it runs a few K above its setpoint, and a
+# lower raise lowers that setpoint. Above its lowest output the heat pump can
+# still reduce by itself, so the raise only goes down as far as the heat
+# generator stays less than DOWN_GUARD above its new setpoint. At its lowest
+# output it cannot, and a circuit that still runs above its setpoint has a
+# surplus that lasts: then the raise goes down regardless.
+#
+# Changes are judged on averages (the mixing valve keeps the flow temperature
+# moving around its setpoint) and only made while the circuit sets the heat
+# generator setpoint.
+AVERAGE_WINDOW = timedelta(minutes=3)
+STEP = 0.5  # like the rounding of the heat generator setpoint
+UP_DEFICIT = 0.5  # circuit below its flow setpoint by this much: up
+# A step takes a while to show in the circuit.
+UP_INTERVAL = timedelta(minutes=10)
+# Up to the raise from before the start, which has proven itself.
+CATCH_UP_INTERVAL = timedelta(minutes=5)
+DOWN_EXCESS = 0.3  # circuit above its flow setpoint by more than this: down
+DOWN_LARGE_EXCESS = 1.0  # by this much: a larger step
+DOWN_LARGE_STEP = 1.0
+DOWN_INTERVAL = timedelta(minutes=2)
+# Heat generator actual temperature minus its setpoint after a step down.
+DOWN_GUARD = 2.5
+# At the lowest output: the modulation is at most LOWEST_OUTPUT_MARGIN above
+# the lowest value seen during a surplus (before one has been seen: has not
+# moved by more than that) for LOWEST_OUTPUT_WAIT; down while the circuit was
+# LOWEST_OUTPUT_EXCESS above its setpoint on average over that time.
+LOWEST_OUTPUT_MARGIN = 2.0
+LOWEST_OUTPUT_WAIT = timedelta(minutes=10)
+LOWEST_OUTPUT_EXCESS = 0.5
+LOWEST_OUTPUT_DOWN_INTERVAL = timedelta(minutes=5)
+# Start hold: when the heat pump starts heating, it has a lot to catch up and
+# ramps its output up for as long as it is below its setpoint. With the raise
+# on top, it ramps up further and overshoots. So the raise goes to its lowest
+# value as soon as the heat pump has started (not before: a lower setpoint
+# could delay the start) and is regulated again once the heat pump is past
+# its peak: the modulation has fallen for SETTLE_FALL without a break, or
+# risen again by SETTLE_CHANGE after falling by as much, and SETTLE_WAIT has
+# passed since; at the latest after START_HOLD_MAX. The first SETTLE_SKIP are
+# left out: right after switching on, the modulation shows odd values.
+START_HOLD_WINDOW = timedelta(minutes=2)  # after the start, to begin the hold
+START_HOLD_MAX = timedelta(minutes=60)
+SETTLE_SKIP = timedelta(minutes=5)
+SETTLE_FALL = timedelta(minutes=5)
+SETTLE_CHANGE = 3.0
+SETTLE_WAIT = timedelta(minutes=5)
+# A value written is expected to be read back within this time.
+WRITE_TIMEOUT = timedelta(minutes=2)
+# A window counts as filled when its values reach back this share of it.
+WINDOW_FILL = 0.8
+
+# What the heat pump is doing, for AutoRaise.observe.
+PHASE_HEATING = "heating"
+PHASE_DEFROST = "defrost"
+PHASE_RESTART_STEP = "restart_step"  # short step around any restart
+PHASE_OTHER = "other"
 
 
 class AutoRaise:
-    """Decides which raise to write from the suggestion."""
+    """Decides which raise to write."""
 
-    def __init__(self) -> None:
-        self._last_raised: datetime | None = None
+    def __init__(self, stored: dict[str, Any] | None = None) -> None:
+        # The raise from before a start, until it has been reached again.
+        previous = (stored or {}).get("previous")
+        self.previous: float | None = None if previous is None else float(previous)
+        # None until the first poll: a run already going on is not a start.
+        self._heating: bool | None = None
+        self._pause_other = False
+        self._pause_complete = False  # seen from its beginning
+        self._start: datetime | None = None  # start not yet acted on
+        self._hold_start: datetime | None = None  # while the start hold lasts
+        self._peak = 0.0  # highest modulation during the hold
+        self._trough = 0.0  # lowest modulation since the peak
+        self._last = 0.0  # modulation of the poll before
+        self._falling_since: datetime | None = None
+        self._settled: datetime | None = None  # when the modulation came down
+        # Values while heating: modulation, and circuit flow temperature
+        # minus its setpoint.
+        self._modulation: deque[tuple[datetime, float]] = deque()
+        self._excess: deque[tuple[datetime, float]] = deque()
+        self._written: float | None = None  # last value written
+        self._written_at: datetime | None = None
+        self._confirmed = False  # read back
+        self._last_change: datetime | None = None
+
+    def to_store(self) -> dict[str, Any]:
+        return {"previous": self.previous}
+
+    def observe(self, now: datetime, phase: str | None) -> None:
+        """Follows the heat pump's state; to be called on every poll."""
+        if phase is None:
+            return
+        if phase == PHASE_HEATING:
+            # A pause seen only in part (the integration started during it)
+            # counts if it showed more than a defrost and restart steps.
+            if self._heating is False and (self._pause_complete or self._pause_other):
+                self._start = now
+            self._heating = True
+            self._pause_other = False
+            return
+        if self._heating is not False:
+            self._pause_complete = self._heating is True
+        self._heating = False
+        self._start = None
+        self._hold_start = None
+        self._modulation.clear()
+        self._excess.clear()
+        if phase not in (PHASE_DEFROST, PHASE_RESTART_STEP):
+            self._pause_other = True
 
     def next_value(
         self,
         now: datetime,
-        suggestion: Suggestion,
+        sample: Sample | None,
+        modulation: float | None,
+        lowest_modulation: float | None,
         current: float | None,
         lower: float,
         upper: float,
@@ -387,36 +499,169 @@ class AutoRaise:
         if current is None:
             return None
         current = round(current, 1)
-        if suggestion.mode == MODE_SURPLUS:
-            target = lower
-        elif suggestion.mode == MODE_BALANCE and suggestion.value is not None:
-            target = min(max(suggestion.value, lower), upper)
-        else:
-            # No measurement: only keep the raise within the bounds.
-            target = min(max(current, lower), upper)
-            return self._changed(target, current)
+        lower = round(lower, 1)
+        upper = round(upper, 1)
 
-        if target < current and (
-            suggestion.mode == MODE_SURPLUS or current - target >= AUTO_DOWN_MARGIN
+        if self._written is not None:
+            if current == self._written:
+                self._confirmed = True
+            elif not self._confirmed:
+                if now - self._written_at <= WRITE_TIMEOUT:
+                    return self._written  # not written yet
+                self._written = None
+            else:
+                # Changed by someone else: that value counts.
+                self._written = None
+                self.previous = None
+                self._start = self._hold_start = None
+                self._last_change = now
+
+        if not self._heating or sample is None:
+            return self._write(now, min(max(current, lower), upper), current)
+
+        window = now - LOWEST_OUTPUT_WAIT
+        for values, value in (
+            (self._modulation, modulation),
+            (self._excess, sample.flow - sample.flow_setpoint),
         ):
-            return self._changed(target, current)
-        if suggestion.mode == MODE_BALANCE and target - current >= AUTO_UP_MARGIN:
-            running = suggestion.attributes.get("running_minutes", 0)
-            if running * 60 < AUTO_MIN_RUN.total_seconds():
+            if value is not None:
+                values.append((now, value))
+            # One value from before the window stays, to show it is filled.
+            while len(values) > 1 and values[1][0] <= window:
+                values.popleft()
+
+        if self._start is not None:
+            start, self._start = self._start, None
+            if now - start <= START_HOLD_WINDOW:
+                # One not reached again since the start before stays.
+                self.previous = max(current, self.previous or current)
+                self._hold_start = start
+                self._peak = self._trough = self._last = 0.0
+                self._falling_since = start
+                self._settled = None
+                if current > lower:
+                    return self._write(now, lower, current)
+        if self._hold_start is not None:
+            if not self._hold_over(now, modulation):
                 return None
+            self._hold_start = None
+            self._last_change = None
+
+        if not lower <= current <= upper:
+            return self._write(now, min(max(current, lower), upper), current)
+        if abs(
+            sample.setpoint - _rounded_down(sample.flow_setpoint + current)
+        ) > DEMAND_TOLERANCE:
+            return None
+        excess = self._average(self._excess, now, AVERAGE_WINDOW)
+        if excess is None:
+            return None
+
+        if excess <= -UP_DEFICIT:
+            catching_up = self.previous is not None and current < self.previous
+            interval = CATCH_UP_INTERVAL if catching_up else UP_INTERVAL
+            if current >= upper or not self._due(now, interval):
+                return None
+            value = current + STEP
+            if catching_up:
+                value = min(value, self.previous)
+            return self._write(now, min(value, upper), current)
+
+        if current <= lower:
+            return None
+        lowest_output = (
+            modulation is not None
+            and lowest_modulation is not None
+            and modulation <= lowest_modulation + LOWEST_OUTPUT_MARGIN
+        )
+        if self._lowest_output_lasting(now, lowest_modulation):
+            lasting_excess = self._average(self._excess, now, LOWEST_OUTPUT_WAIT)
             if (
-                self._last_raised is not None
-                and now - self._last_raised < AUTO_UP_INTERVAL
+                lasting_excess is not None
+                and lasting_excess >= LOWEST_OUTPUT_EXCESS
+                and self._due(now, LOWEST_OUTPUT_DOWN_INTERVAL)
             ):
-                return None
-            self._last_raised = now
-            return self._changed(min(target, current + AUTO_UP_STEP), current)
+                return self._write(now, max(current - STEP, lower), current)
+            return None
+        if lowest_output or excess <= DOWN_EXCESS:
+            return None
+        if not self._due(now, DOWN_INTERVAL):
+            return None
+        steps = (DOWN_LARGE_STEP, STEP) if excess >= DOWN_LARGE_EXCESS else (STEP,)
+        for step in steps:
+            value = round(max(current - step, lower), 1)
+            setpoint = _rounded_down(sample.flow_setpoint + value)
+            if sample.actual - setpoint < DOWN_GUARD:
+                return self._write(now, value, current)
         return None
 
+    def _hold_over(self, now: datetime, modulation: float | None) -> bool:
+        """Whether the heat pump is past its peak after the start."""
+        running = now - self._hold_start
+        if running >= START_HOLD_MAX:
+            return True
+        if running < SETTLE_SKIP:
+            return False
+        if self._settled is None and modulation is not None:
+            fell = self._peak - self._trough >= SETTLE_CHANGE
+            if fell and modulation - self._trough >= SETTLE_CHANGE:
+                self._settled = now
+            elif modulation >= self._peak or modulation > self._last:
+                # At the peak, or a break in falling.
+                self._peak = max(self._peak, modulation)
+                if modulation == self._peak:
+                    self._trough = modulation
+                self._falling_since = now
+            else:
+                self._trough = min(self._trough, modulation)
+                if now - self._falling_since >= SETTLE_FALL:
+                    self._settled = now
+            self._last = modulation
+        return self._settled is not None and now - self._settled >= SETTLE_WAIT
+
+    def _lowest_output_lasting(
+        self, now: datetime, lowest_modulation: float | None
+    ) -> bool:
+        recent = self._since(self._modulation, now, LOWEST_OUTPUT_WAIT)
+        if recent is None:
+            return False
+        if lowest_modulation is not None:
+            return max(recent) <= lowest_modulation + LOWEST_OUTPUT_MARGIN
+        return max(recent) - min(recent) <= LOWEST_OUTPUT_MARGIN
+
     @staticmethod
-    def _changed(value: float, current: float) -> float | None:
+    def _since(
+        values: deque[tuple[datetime, float]], now: datetime, window: timedelta
+    ) -> list[float] | None:
+        """The values of the window, or None while it isn't filled."""
+        if not values or values[0][0] > now - window * WINDOW_FILL:
+            return None
+        return [value for time, value in values if time >= now - window]
+
+    def _average(
+        self, values: deque[tuple[datetime, float]], now: datetime, window: timedelta
+    ) -> float | None:
+        recent = self._since(values, now, window)
+        return fmean(recent) if recent else None
+
+    def _due(self, now: datetime, interval: timedelta) -> bool:
+        return self._last_change is None or now - self._last_change >= interval
+
+    def _write(self, now: datetime, value: float, current: float) -> float | None:
         value = round(value, 1)
-        return None if value == current else value
+        if value == current:
+            return None
+        if self._hold_start is None:
+            self._last_change = now
+            # Reached again, or no longer needed.
+            if self.previous is not None and (
+                value < current or value >= self.previous
+            ):
+                self.previous = None
+        self._written = value
+        self._written_at = now
+        self._confirmed = False
+        return value
 
 
 def _rounded_down(value: float) -> float:

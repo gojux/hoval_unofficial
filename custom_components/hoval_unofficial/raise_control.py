@@ -19,8 +19,10 @@ from homeassistant.util import dt as dt_util
 from .const import (
     DOMAIN,
     FLOW_SETPOINT_RAISE_REGISTERS,
+    HEAT_PUMP_STATUS_DEFROST,
     HEAT_PUMP_STATUS_HEATING,
     HEAT_PUMP_STATUS_REGISTER,
+    HEAT_PUMP_STATUS_RESTART_STEPS,
     HEATING_CIRCUIT_1,
     HEATING_CIRCUITS,
     HeatingCircuit,
@@ -34,6 +36,10 @@ from .const import (
 )
 from .coordinator import HovalModbusCoordinator
 from .flow_setpoint_raise import (
+    PHASE_DEFROST,
+    PHASE_HEATING,
+    PHASE_OTHER,
+    PHASE_RESTART_STEP,
     AutoRaise,
     FlowSetpointRaiseAdvisor,
     Sample,
@@ -68,7 +74,8 @@ _STORE_SAVE_DELAY = 300  # seconds
 
 
 def suggestion_store(hass: HomeAssistant, entry_id: str) -> Store:
-    """Where what the suggestion has learned is kept."""
+    """Where what the suggestion has learned and the automatic adjustment
+    remembers is kept."""
     return Store(hass, _STORE_VERSION, f"{DOMAIN}.flow_setpoint_raise_{entry_id}")
 
 
@@ -108,7 +115,9 @@ class FlowSetpointRaiseControl:
         self.auto: bool = False
 
     async def async_start(self) -> None:
-        self._advisor = FlowSetpointRaiseAdvisor(await self._store.async_load())
+        stored = await self._store.async_load() or {}
+        self._advisor = FlowSetpointRaiseAdvisor(stored)
+        self._auto_raise = AutoRaise(stored.get("auto_raise"))
         # Added before the platforms, so the suggestion is up to date when
         # the entities update.
         self._remove_listener = self._coordinator.async_add_listener(
@@ -119,7 +128,10 @@ class FlowSetpointRaiseControl:
         if self._remove_listener is not None:
             self._remove_listener()
             self._remove_listener = None
-        await self._store.async_save(self._advisor.to_store())
+        await self._store.async_save(self._to_store())
+
+    def _to_store(self) -> dict[str, object]:
+        return {**self._advisor.to_store(), "auto_raise": self._auto_raise.to_store()}
 
     @callback
     def _handle_update(self) -> None:
@@ -132,23 +144,30 @@ class FlowSetpointRaiseControl:
         values = [data.get(key) for key in SAMPLE_KEYS]
         sample = None if None in values else Sample(now, *values)
         current = data.get(RAISE_REGISTER.key)
+        status = heat_pump_status(
+            self._entry.options, data.get(HEAT_PUMP_STATUS_REGISTER.key)
+        )
         self.suggestion = self._advisor.update(
             now,
-            heat_pump_status(
-                self._entry.options, data.get(HEAT_PUMP_STATUS_REGISTER.key)
-            )
-            == HEAT_PUMP_STATUS_HEATING,
+            status == HEAT_PUMP_STATUS_HEATING,
             data.get("outdoor_temp"),
             current,
             data.get("modulation"),
             sample,
         )
-        self._store.async_delay_save(self._advisor.to_store, _STORE_SAVE_DELAY)
+        self._store.async_delay_save(self._to_store, _STORE_SAVE_DELAY)
+        self._auto_raise.observe(now, _phase(status))
 
         if not self.auto or self._writing or self._paused:
             return
         value = self._auto_raise.next_value(
-            now, self.suggestion, current, self.lower, self.upper
+            now,
+            sample,
+            data.get("modulation"),
+            self._advisor.lowest_modulation,
+            current,
+            self.lower,
+            self.upper,
         )
         if value is not None:
             self._writing = True
@@ -168,10 +187,7 @@ class FlowSetpointRaiseControl:
 
     async def _async_write(self, current: float | None, value: float) -> None:
         _LOGGER.debug(
-            "Automatic flow setpoint raise: %s K -> %s K (%s)",
-            current,
-            value,
-            self.suggestion.mode if self.suggestion else None,
+            "Automatic flow setpoint raise: %s K -> %s K", current, value
         )
         try:
             await self._coordinator.async_write_value(RAISE_REGISTER, value)
@@ -181,7 +197,25 @@ class FlowSetpointRaiseControl:
             self._writing = False
 
     def attributes(self) -> dict[str, object]:
-        return {"minimum": self.lower, "maximum": self.upper}
+        return {
+            "minimum": self.lower,
+            "maximum": self.upper,
+            # The raise from before a start, until it has been reached again.
+            "previous_raise": self._auto_raise.previous,
+        }
+
+
+def _phase(status: str | None) -> str | None:
+    """What the heat pump is doing, as AutoRaise tells it apart."""
+    if status is None:
+        return None
+    if status == HEAT_PUMP_STATUS_HEATING:
+        return PHASE_HEATING
+    if status in HEAT_PUMP_STATUS_DEFROST:
+        return PHASE_DEFROST
+    if status in HEAT_PUMP_STATUS_RESTART_STEPS:
+        return PHASE_RESTART_STEP
+    return PHASE_OTHER
 
 
 class CoolingRaiseGuard:

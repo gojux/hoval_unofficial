@@ -456,20 +456,39 @@ gets:
     that would close the gap.
   - While the heat pump delivers more than needed (it runs well above its
     setpoint and keeps rising, and the circuit reaches its setpoint), it
-    suggests the lowest raise.
+    suggests the lowest raise. It only remembers this while the heat pump
+    runs at its lowest output (attribute `lasting_surplus`); above that, it
+    is still coming down from catching up after a defrost or a start.
   - It remembers its results per outdoor temperature range and suggests the
     remembered value in between. Until it has remembered a value, it shows
     no suggestion. The attribute `mode` shows the state it detected
     (`surplus`, `balance`, `starting`, `transition`, `unclear`,
     `other_demand`, `idle`).
 - **Automatic flow setpoint raise heating circuit 1** (`switch`, off at
-  first) — while on, writes the suggestion to the controller within the
-  circuit's range:
-  - With a surplus, the raise goes to the lowest value right away.
-  - In balance, it goes down right away if the suggestion is at least 0.3 K
-    lower, and up in steps of 0.2 K at most every 10 minutes, only once the
-    heat pump has been running for 60 minutes.
-  - Otherwise it is left as it is.
+  first) — while on, regulates the raise within the circuit's range on what
+  reaches the circuit, judged on averages over a few minutes and only while
+  the heat pump heats and this circuit sets its target temperature:
+  - While the circuit stays 0.5 K or more below its flow setpoint, the raise
+    goes up by 0.5 K every 10 minutes.
+  - While the circuit runs above its flow setpoint (by more than 0.3 K), the
+    raise goes down by 0.5 K every 2 minutes, by 1 K if it is 1 K or more
+    above. The heat pump switches off once it runs a few K above its
+    setpoint, and a lower raise lowers that setpoint, so the raise only goes
+    down as far as the heat pump stays less than 2.5 K above its new
+    setpoint; meanwhile it reduces its output by itself.
+  - At its lowest output the heat pump cannot reduce any further. If the
+    circuit has then been 0.5 K or more above its flow setpoint for
+    10 minutes, the raise goes down by 0.5 K every 5 minutes, even if the
+    heat pump switches off because of it.
+  - When the heat pump starts heating (after hot water, a defrost or being
+    switched off), the raise goes to its lowest value as soon as it has
+    started, so it doesn't ramp up towards a raised setpoint and overshoot.
+    It is regulated again once the heat pump is past its peak: 5 minutes
+    after its modulation has fallen for 5 minutes without a break (or has
+    risen again by 3 % after falling), at the latest after 60 minutes. Up to
+    the raise from before the start, it then goes up every 5 minutes instead
+    of every 10; the switch's attribute `previous_raise` shows that raise
+    meanwhile.
   - A value you set on the number entity yourself is overwritten the next
     time the adjustment changes it.
 

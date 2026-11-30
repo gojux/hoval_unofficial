@@ -96,7 +96,13 @@ integration. For installation and usage as an end user, see
   from the polled values, without Home Assistant dependencies: surplus /
   balance detection, the raise needed in balance, the table of the raise
   per outdoor temperature range, and `AutoRaise`, which decides what the
-  automatic adjustment writes (down right away, up in small steps). It only
+  automatic adjustment writes. It doesn't use the suggestion: it regulates
+  on the circuit's flow temperature against its setpoint (up while below,
+  down while above, guarded by the heat generator's distance to its
+  setpoint unless the heat pump is at its lowest output) and holds the
+  raise at its lowest value from a start until the modulation is past its
+  peak; `observe` follows the heat pump's state for that on every poll.
+  The suggestion only
   measures while the circuit sets the heat generator setpoint (setpoint =
   circuit flow setpoint + raise, rounded down to 0.5 K), otherwise
   `other_demand`
