@@ -488,7 +488,7 @@ gets:
     risen again by 3 % after falling), at the latest after 60 minutes. Up to
     the raise from before the start, it then goes up every 5 minutes instead
     of every 10; the switch's attribute `previous_raise` shows that raise
-    meanwhile.
+    meanwhile. Both are kept across a restart of Home Assistant.
   - A value you set on the number entity yourself is overwritten the next
     time the adjustment changes it.
 

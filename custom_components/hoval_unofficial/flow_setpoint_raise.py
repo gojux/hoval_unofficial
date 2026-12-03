@@ -445,7 +445,14 @@ class AutoRaise:
         self._pause_other = False
         self._pause_complete = False  # seen from its beginning
         self._start: datetime | None = None  # start not yet acted on
-        self._hold_start: datetime | None = None  # while the start hold lasts
+        # While the start hold lasts. Kept across restarts, so a restart
+        # during the hold doesn't end it; dropped on the first poll if the
+        # heat pump isn't heating then.
+        self._hold_start: datetime | None = None
+        try:
+            self._hold_start = datetime.fromisoformat((stored or {})["hold_start"])
+        except (KeyError, TypeError, ValueError):
+            pass
         self._peak = 0.0  # highest modulation during the hold
         self._trough = 0.0  # lowest modulation since the peak
         self._last = 0.0  # modulation of the poll before
@@ -461,7 +468,12 @@ class AutoRaise:
         self._last_change: datetime | None = None
 
     def to_store(self) -> dict[str, Any]:
-        return {"previous": self.previous}
+        return {
+            "previous": self.previous,
+            "hold_start": (
+                None if self._hold_start is None else self._hold_start.isoformat()
+            ),
+        }
 
     def observe(self, now: datetime, phase: str | None) -> None:
         """Follows the heat pump's state; to be called on every poll."""
@@ -556,6 +568,9 @@ class AutoRaise:
         excess = self._average(self._excess, now, AVERAGE_WINDOW)
         if excess is None:
             return None
+        # The values are multiples of 0.1 K with float noise, which must
+        # not decide at a threshold.
+        excess = round(excess, 2)
 
         if excess <= -UP_DEFICIT:
             catching_up = self.previous is not None and current < self.previous
@@ -578,7 +593,7 @@ class AutoRaise:
             lasting_excess = self._average(self._excess, now, LOWEST_OUTPUT_WAIT)
             if (
                 lasting_excess is not None
-                and lasting_excess >= LOWEST_OUTPUT_EXCESS
+                and round(lasting_excess, 2) >= LOWEST_OUTPUT_EXCESS
                 and self._due(now, LOWEST_OUTPUT_DOWN_INTERVAL)
             ):
                 return self._write(now, max(current - STEP, lower), current)
