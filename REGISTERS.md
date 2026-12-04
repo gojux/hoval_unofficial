@@ -144,6 +144,48 @@ modules found, the entities are named heating / cooling buffer.
 | 17325 / 17387 | `buffer_module_temp2_142` / `_143` | Puffer PF2/KPF Ist, bottom | S16 | 0.1 | R | y (143) |
 | 17323 / 17385 | `buffer_module_setpoint_142` / `_143` | Puffer-Soll | S16 | 0.1 | R | y (143) |
 
+## Solar module
+
+The first solar module (SOL UnitId 65), with collectors 1 / 2 and solar
+storage tanks 1–4. None of these registers has been checked on a real
+installation yet.
+
+Read when the integration starts and when the experimental functions are
+opened: a value other than 0 within -30 to 300 °C at the first collector's
+sensor (1), or within -20 to 110 °C at the first storage tank's bottom
+sensor (71), means the installation has a solar module. An error response
+or 0 at both means there is none; an installation without the module
+answers with "illegal data address" (Modbus exception 0x02, checked). The
+other temperature sensors are looked for the same way once the module is
+found: a second collector or a further storage tank gets entities if one of
+its sensors is found, and a temperature sensor without such a value is
+created disabled.
+
+| Addresses | Key | Datapoint (Hoval) | Type | Scale | Access | Verified |
+|---|---|---|---|---|---|---|
+| 1 / 2 | `solar_collector_temp_1` / `_2` | TKO1 / TKO2 Kollektor Temperatur | S16 | 0.1 | R | – |
+| 80 / 84 | `solar_collector_flow_temp_1` / `_2` | TKV Kollektorvorlauf Temp. | S16 | 0.1 | R | – |
+| 81 / 85 | `solar_collector_return_temp_1` / `_2` | TKR Kollektorruecklauf Temp. | S16 | 0.1 | R | – |
+| 29083 / 29084 | `solar_collector_target_temp_1` / `_2` | Akt. Soll Kollektor Temp. | S16 | 0.1 | R | – |
+| 10 / 5 | `solar_collector_power_1` / `_2` | Kollektorleistung aktuell | S16 | 0.1 kW | R | – |
+| 8 / 3 | `solar_yield_total_1` / `_2` | Gesamtertrag Kollektor | S32 | 1 kWh | R | – |
+| 29088 / 29089 | `solar_yield_partial_1` / `_2` | Teilertrag Kollektor | U16 | 1 kWh | R | – |
+| 6 / 7 | `solar_pump_operating_hours_1` / `_2` | Betriebsstunden PS Pumpe Solar | U16 | 1 h | R | – |
+| 82 / 86 | `solar_pump_speed_1` / `_2` | PS akt. Drehzahl Pumpe Solar | U8 | 1 % | R | – |
+| 79 / 83 | `solar_flow_rate_1` / `_2` | VSol Volumenstrom Solarkreis | S16 | 0.01 L/min | R | – |
+| 69 / 70 | `solar_status_1` / `_2` | Status Solarregelung | U8 | enum | R | – |
+| 71 / 73 / 75 / 77 | `solar_storage_bottom_1` … `_4` | TU Speicher unten Temp. | S16 | 0.1 | R | – |
+| 72 / 74 / 76 / 78 | `solar_storage_top_1` … `_4` | TO Speicher oben Temp. | S16 | 0.1 | R | – |
+| 29079–29082 | `solar_storage_setpoint_1` … `_4` | Solltemperatur Speicher | S16 | 0.1 | R/W (only read) | – |
+
+Status of the solar control: 0 = off, 1 = charging, 2 = fault, 3 = warning
+/ info.
+
+Further solar modules (UnitId 66–80) use the same datapoints at other
+addresses (86 higher per module for 1–86, 23 higher for 29067–29089), e.g.
+96 for the current collector power of module 66. The integration only uses
+the first module.
+
 ## Other registers checked on a real installation
 
 Not used by the integration (yet), but checked on a real installation.

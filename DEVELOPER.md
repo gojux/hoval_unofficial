@@ -84,11 +84,18 @@ integration. For installation and usage as an end user, see
   sensor without a plausible value, `buffer_sensor_found_key`, disabled;
   named by `buffer_module_translation`: as heating / cooling buffer from
   `BUFFER_MODULE_ROLES` only if both modules are found, as the buffer Smart
-  Grid offsets in `number.py`), plus
+  Grid offsets in `number.py`), the sensors of a found solar module
+  (`offered_solar_sensors`: the first collector and storage tank, further
+  ones with a found temperature sensor; enabled by `solar_sensor_enabled`,
+  numbered by `solar_translation` only if there are several; the module
+  and its temperature sensors are found by `async_read_solar_module` in
+  `__init__.py`, stored as `CONF_SOLAR_MODULE` / `CONF_SOLAR_SENSORS`),
+  plus
   dedicated enum sensors (device_class `enum`) that translate raw codes
   into localized texts (English/German): `HovalStatusSensor` (status),
   `HovalControllerErrorSensor` (error code, 255 = no error), the Smart
-  Grid status sensor and, per heating circuit, the control strategy and
+  Grid status sensor, `HovalSolarStatusSensor` per found solar collector
+  and, per heating circuit, the control strategy and
   status sensors (diagnostic, disabled by default), and the suggested flow
   setpoint raise of heating circuit 1 (diagnostic; only while
   `flow_setpoint_raise_learning`, see `raise_control.py`)

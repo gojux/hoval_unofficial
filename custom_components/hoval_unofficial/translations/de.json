@@ -679,6 +679,55 @@
       },
       "cooling_buffer_setpoint": {
         "name": "Kühlpuffer-Soll"
+      },
+      "solar_collector_temp": {
+        "name": "Kollektortemperatur{number}"
+      },
+      "solar_collector_flow_temp": {
+        "name": "Kollektorvorlauftemperatur{number}"
+      },
+      "solar_collector_return_temp": {
+        "name": "Kollektorrücklauftemperatur{number}"
+      },
+      "solar_collector_target_temp": {
+        "name": "Kollektor-Soll{number}"
+      },
+      "solar_collector_power": {
+        "name": "Kollektorleistung{number}"
+      },
+      "solar_yield_total": {
+        "name": "Gesamtertrag Kollektor{number}"
+      },
+      "solar_yield_partial": {
+        "name": "Teilertrag Kollektor{number}"
+      },
+      "solar_pump_operating_hours": {
+        "name": "Betriebsstunden Solarpumpe{number}"
+      },
+      "solar_pump_speed": {
+        "name": "Drehzahl Solarpumpe{number}"
+      },
+      "solar_flow_rate": {
+        "name": "Volumenstrom Solarkreis{number}"
+      },
+      "solar_storage_bottom": {
+        "name": "Solarspeicher{number} Temperatur unten"
+      },
+      "solar_storage_top": {
+        "name": "Solarspeicher{number} Temperatur oben"
+      },
+      "solar_storage_setpoint": {
+        "name": "Solarspeicher{number} Soll"
+      },
+      "solar_status": {
+        "name": "Status Solarregelung{number}",
+        "state": {
+          "off": "Abgeschaltet",
+          "charging": "Ladung aktiv",
+          "fault": "Störung",
+          "warning": "Warnung / Info",
+          "unknown": "Unbekannt"
+        }
       }
     },
     "switch": {

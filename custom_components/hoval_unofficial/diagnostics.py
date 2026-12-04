@@ -8,12 +8,38 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
+from modbus_connection import ModbusError
 
 from .const import DOMAIN, CONF_DEVICE_ID
-from .coordinator import HovalModbusCoordinator
+from .coordinator import HovalModbusCoordinator, read_registers
 
 REDACTED = "**REDACTED**"
 TO_REDACT = {"host", "name", "title"}
+
+
+# Address and count of the solar module's (SOL, UnitId 65) register blocks
+# with its values and settings. The first one tells whether the module is
+# there; the others are only read if it answers.
+SOLAR_MODULE_BLOCKS = ((1, 10), (69, 18), (29067, 23))
+
+
+async def _async_solar_module_registers(
+    coordinator: HovalModbusCoordinator,
+) -> dict[str, list[int] | str]:
+    """The raw registers of the solar module, by the address of each
+    block's first register, or the error reading it. Read with a single
+    attempt, as a controller without the module may not answer."""
+    blocks: dict[str, list[int] | str] = {}
+    for address, count in SOLAR_MODULE_BLOCKS:
+        try:
+            blocks[str(address)] = await read_registers(
+                coordinator.unit, "holding", address, count, attempts=1
+            )
+        except ModbusError as err:
+            blocks[str(address)] = f"{type(err).__name__}: {err}"
+            if address == SOLAR_MODULE_BLOCKS[0][0]:
+                break
+    return blocks
 
 
 def _redact_entity_ids(options: dict[str, Any]) -> dict[str, Any]:
@@ -40,6 +66,7 @@ async def async_get_config_entry_diagnostics(
         "device_id": entry.data.get(CONF_DEVICE_ID),
         "last_update_success": coordinator.last_update_success,
         "register_values": dict(coordinator.data or {}),
+        "solar_module_registers": await _async_solar_module_registers(coordinator),
         "room_temp_writers": {
             key: writer.as_diagnostics()
             for key, writer in coordinator.room_temp_writers.items()

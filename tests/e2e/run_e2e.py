@@ -65,6 +65,16 @@ BUFFER_MODULE_143_TEMP = 17386
 # Suffixes that don't match the heating buffer's entities too.
 BUFFER_MODULE_SENSOR = "_pump_buffer_temperature_top"
 BUFFER_MODULE_SENSOR_BOTTOM = "_pump_buffer_temperature_bottom"
+# Solar module (SOL UnitId 65): collector 1 / 2 temperature, collector 1
+# power, total yield (high / low word), status and flow rate, storage tank 1
+# bottom temperature.
+SOLAR_COLLECTOR_TEMP = 1
+SOLAR_COLLECTOR_2_TEMP = 2
+SOLAR_COLLECTOR_POWER = 10
+SOLAR_YIELD_TOTAL = (8, 9)
+SOLAR_STATUS = 69
+SOLAR_FLOW_RATE = 79
+SOLAR_STORAGE_BOTTOM = 71
 # Low word of the buffer sensor (WPF, 27493/27494).
 BUFFER_SENSOR = 27494
 # The simulator leaves reads of the range between these unanswered.
@@ -808,6 +818,93 @@ def check_dhw_bottom_sensor(token: str, entry_id: str) -> None:
     print("OK: the hot water bottom sensor is found when the installation options are saved")
 
 
+def check_solar_module(token: str, entry_id: str) -> None:
+    """The solar module's registers read 0 on the simulator, so no module
+    is found; it is found when the experimental functions are saved."""
+
+    def options() -> dict:
+        return request(
+            "GET", f"/api/diagnostics/config_entry/{entry_id}", token=token
+        )["data"]["config_entry"]["options"]
+
+    def reads(expected: float):
+        def check(state: dict) -> bool:
+            try:
+                return abs(float(state["state"]) - expected) < 0.001
+            except ValueError:
+                return False
+
+        return check
+
+    def entity_ids() -> list[str]:
+        return [s["entity_id"] for s in request("GET", "/api/states", token=token)]
+
+    def registered_solar_entities() -> list[dict]:
+        return [
+            entity
+            for entity in ws_command(token, {"type": "config/entity_registry/list"})[
+                "result"
+            ]
+            if "_solar_" in entity["entity_id"]
+        ]
+
+    if options().get("solar_module") is not False:
+        raise SystemExit(f"A solar module was found although there is none: {options()}")
+    if registered_solar_entities():
+        raise SystemExit("Solar entities exist without a solar module")
+    print("OK: without a solar module, it has no entities")
+
+    write_sim(SOLAR_COLLECTOR_TEMP, 853)
+    write_sim(SOLAR_STORAGE_BOTTOM, 412)
+    write_sim(SOLAR_COLLECTOR_POWER, 27)
+    write_sim(SOLAR_YIELD_TOTAL[0], 1)
+    write_sim(SOLAR_YIELD_TOTAL[1], 4464)
+    write_sim(SOLAR_STATUS, 1)
+    write_sim(SOLAR_FLOW_RATE, 345)
+    submit_form(token, open_options_step(token, entry_id, "experimental"), {})
+    collector = "_pump_solar_collector_temperature"
+    wait_for_attribute(token, collector, reads(85.3))
+    wait_for_attribute(token, "_solar_storage_tank_temperature_bottom", reads(41.2))
+    wait_for_attribute(token, "_solar_collector_power", reads(2.7))
+    wait_for_attribute(token, "_solar_collector_total_yield", reads(70000))
+    wait_for_attribute(token, "_solar_circuit_flow_rate", reads(3.45))
+    wait_for_attribute(token, "_solar_control_status", lambda s: s["state"] == "charging")
+    ids = entity_ids()
+    for disabled in ("_solar_storage_tank_temperature_top", "_solar_collector_partial_yield"):
+        if any(i.endswith(disabled) for i in ids):
+            raise SystemExit(f"{disabled} is enabled")
+    registered = [entity["entity_id"] for entity in registered_solar_entities()]
+    if not any(i.endswith("_solar_storage_tank_temperature_top") for i in registered):
+        raise SystemExit("A solar sensor without a value isn't offered disabled")
+    if any("_2_" in i for i in registered):
+        raise SystemExit(f"A second collector or storage tank has entities: {registered}")
+    dump = request("GET", f"/api/diagnostics/config_entry/{entry_id}", token=token)[
+        "data"
+    ]["solar_module_registers"]
+    if dump["1"][0] != 853 or dump["69"][2] != 412:
+        raise SystemExit(f"Diagnostics lack the solar module's registers: {dump}")
+    print("OK: the solar module is found and its sensors are shown")
+
+    # A second collector is numbered, and so is the first one then.
+    write_sim(SOLAR_COLLECTOR_2_TEMP, 601)
+    submit_form(token, open_options_step(token, entry_id, "experimental"), {})
+    wait_for_attribute(token, "_solar_collector_2_temperature", reads(60.1))
+    name = wait_for_attribute(
+        token,
+        collector,
+        lambda s: s["attributes"].get("friendly_name", "").endswith("1 temperature"),
+    )["attributes"]["friendly_name"]
+    if not name.endswith("Solar collector 1 temperature"):
+        raise SystemExit(f"The first of two collectors isn't numbered: {name}")
+    if sorted(options().get("solar_sensors", [])) != [
+        "solar_collector_temp_1",
+        "solar_collector_temp_2",
+        "solar_storage_bottom_1",
+    ]:
+        raise SystemExit(f"Solar sensors detected wrongly: {options()}")
+    print("OK: a second solar collector is found and numbered")
+
+
 def check_sensor_detection(token: str, entry_id: str) -> None:
     room, strategy = ROOM_REGISTERS[2], STRATEGY_REGISTERS[2]
     write_sim(room, 200)
@@ -1526,6 +1623,7 @@ def main() -> None:
     check_heat_pump_controller(token, entry_id)
     check_status_counters(token, entry_id)
     check_dhw_bottom_sensor(token, entry_id)
+    check_solar_module(token, entry_id)
     check_sending(token, entry_id)
     check_reading_room_sensor(token, entry_id)
     check_sensor_detection(token, entry_id)

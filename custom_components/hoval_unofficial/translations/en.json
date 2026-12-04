@@ -695,6 +695,55 @@
       },
       "cooling_buffer_setpoint": {
         "name": "Cooling buffer setpoint"
+      },
+      "solar_collector_temp": {
+        "name": "Solar collector{number} temperature"
+      },
+      "solar_collector_flow_temp": {
+        "name": "Solar collector{number} flow temperature"
+      },
+      "solar_collector_return_temp": {
+        "name": "Solar collector{number} return temperature"
+      },
+      "solar_collector_target_temp": {
+        "name": "Solar collector{number} target temperature"
+      },
+      "solar_collector_power": {
+        "name": "Solar collector{number} power"
+      },
+      "solar_yield_total": {
+        "name": "Solar collector{number} total yield"
+      },
+      "solar_yield_partial": {
+        "name": "Solar collector{number} partial yield"
+      },
+      "solar_pump_operating_hours": {
+        "name": "Solar pump{number} operating hours"
+      },
+      "solar_pump_speed": {
+        "name": "Solar pump{number} speed"
+      },
+      "solar_flow_rate": {
+        "name": "Solar circuit{number} flow rate"
+      },
+      "solar_storage_bottom": {
+        "name": "Solar storage tank{number} temperature bottom"
+      },
+      "solar_storage_top": {
+        "name": "Solar storage tank{number} temperature top"
+      },
+      "solar_storage_setpoint": {
+        "name": "Solar storage tank{number} setpoint"
+      },
+      "solar_status": {
+        "name": "Solar control{number} status",
+        "state": {
+          "off": "Off",
+          "charging": "Charging",
+          "fault": "Fault",
+          "warning": "Warning / info",
+          "unknown": "Unknown"
+        }
       }
     },
     "switch": {

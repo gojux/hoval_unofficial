@@ -32,6 +32,12 @@ from .const import (
     CONF_DHW_PRESENT,
     CONF_DISABLED_METER_SENSORS,
     CONF_HEAT_PUMP_CONTROLLER,
+    CONF_SOLAR_MODULE,
+    CONF_SOLAR_SENSORS,
+    SOLAR_MODULE_PROBE_KEYS,
+    SOLAR_SENSORS,
+    SolarSensor,
+    solar_sensor_plausible,
     DHW_BOTTOM_TEMP_REGISTER,
     DHW_CURRENT_TEMP_REGISTER,
     HEATING_CIRCUIT_1,
@@ -172,6 +178,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             )
         except UpdateFailed:
             pass
+    if CONF_SOLAR_MODULE not in entry.options:
+        try:
+            circuit_options.update(
+                await async_read_solar_module(coordinator, entry.options)
+            )
+        except UpdateFailed:
+            pass
     if CONF_HEAT_PUMP_CONTROLLER not in entry.options:
         try:
             controller = await async_suggest_heat_pump_controller(
@@ -229,6 +242,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             for unit_id in found_buffer_modules(entry.options)
             for reg in BUFFER_MODULE_TEMP_REGISTERS[unit_id]
             if entry.options.get(buffer_sensor_found_key(reg))
+        ],
+    )
+    # The same for the solar module's sensors.
+    _enable_sensors(
+        hass,
+        entry,
+        [
+            sensor.reg.key
+            for sensor in SOLAR_SENSORS
+            if sensor.enabled and sensor.reg.key in entry.options.get(CONF_SOLAR_SENSORS, ())
         ],
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -447,6 +470,38 @@ async def async_read_buffers(
         )
     )
     return options
+
+
+async def async_read_solar_module(
+    coordinator: HovalModbusCoordinator, stored: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Whether the installation has a solar module (SOL), and which of its
+    optional temperature sensors are fitted, as options to store. The other
+    sensors are only looked for once the module is found. Registers are
+    asked as in async_read_buffers. Raises UpdateFailed."""
+    known = CONF_SOLAR_MODULE in stored
+    before = stored.get(CONF_SOLAR_SENSORS, ())
+
+    async def found(sensor: SolarSensor) -> bool:
+        return solar_sensor_plausible(
+            sensor,
+            await coordinator.async_read_value_if_present(
+                sensor.reg,
+                unanswered_absent=True,
+                found_before=sensor.reg.key in before if known else None,
+            ),
+        )
+
+    optional = [sensor for sensor in SOLAR_SENSORS if sensor.plausible_range]
+    probes = [sensor for sensor in optional if sensor.reg.key in SOLAR_MODULE_PROBE_KEYS]
+    sensors = [sensor.reg.key for sensor in probes if await found(sensor)]
+    if sensors:
+        sensors += [
+            sensor.reg.key
+            for sensor in optional
+            if sensor not in probes and await found(sensor)
+        ]
+    return {CONF_SOLAR_MODULE: bool(sensors), CONF_SOLAR_SENSORS: sensors}
 
 
 async def async_read_dhw_bottom_sensor(

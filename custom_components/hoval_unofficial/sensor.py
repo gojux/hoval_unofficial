@@ -59,6 +59,16 @@ from .const import (
     SMART_GRID_STATUS_OPTIONS,
     SMART_GRID_STATUS_REGISTER,
     SMART_GRID_STATUS_UNKNOWN,
+    SOLAR_COLLECTOR,
+    SOLAR_STATUS_MAP,
+    SOLAR_STATUS_OPTIONS,
+    SOLAR_STATUS_REGISTERS,
+    SOLAR_STATUS_TRANSLATION_KEY,
+    SOLAR_STATUS_UNKNOWN,
+    found_solar_parts,
+    offered_solar_sensors,
+    solar_sensor_enabled,
+    solar_translation,
     buffer_module_translation,
     buffer_sensor_found_key,
     found_buffer_modules,
@@ -123,6 +133,24 @@ async def async_setup_entry(
         entities.append(
             HovalSensor(coordinator, entry, DHW_BOTTOM_TEMP_REGISTER, enabled=True)
         )
+    # The sensors of a found solar module; an optional temperature sensor
+    # without a plausible value is offered disabled as well.
+    entities.extend(
+        HovalSensor(
+            coordinator,
+            entry,
+            sensor.reg,
+            enabled=solar_sensor_enabled(entry.options, sensor),
+            translation=solar_translation(
+                entry.options, sensor.part, sensor.number, sensor.translation_key
+            ),
+        )
+        for sensor in offered_solar_sensors(entry.options)
+    )
+    entities.extend(
+        HovalSolarStatusSensor(coordinator, entry, number)
+        for number in found_solar_parts(entry.options, SOLAR_COLLECTOR)
+    )
     entities.append(HovalStatusSensor(coordinator, entry))
     entities.append(HovalControllerErrorSensor(coordinator, entry))
     entities.append(HovalSmartGridStatusSensor(coordinator, entry))
@@ -326,6 +354,51 @@ class HovalSmartGridStatusSensor(
         if raw_value is None:
             return None
         return SMART_GRID_STATUS_MAP.get(int(raw_value), SMART_GRID_STATUS_UNKNOWN)
+
+
+class HovalSolarStatusSensor(
+    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+):
+    """The status of a solar collector's control, as a translated enum. Raw
+    values outside SOLAR_STATUS_MAP are reported as SOLAR_STATUS_UNKNOWN; the
+    raw value is always exposed as an attribute."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = SOLAR_STATUS_OPTIONS
+
+    def __init__(
+        self, coordinator: HovalModbusCoordinator, entry: ConfigEntry, collector: int
+    ) -> None:
+        reg = SOLAR_STATUS_REGISTERS[collector]
+        super().__init__(coordinator, context=[reg.key])
+        self._reg = reg
+        self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
+        self._attr_translation_key, self._attr_translation_placeholders = (
+            solar_translation(
+                entry.options, SOLAR_COLLECTOR, collector, SOLAR_STATUS_TRANSLATION_KEY
+            )
+        )
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            manufacturer="Hoval (Modbus)",
+            model="Heat Pump Controller",
+        )
+
+    @property
+    def native_value(self) -> str | None:
+        raw_value = self.coordinator.data.get(self._reg.key)
+        if raw_value is None:
+            return None
+        return SOLAR_STATUS_MAP.get(int(raw_value), SOLAR_STATUS_UNKNOWN)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        raw_value = self.coordinator.data.get(self._reg.key)
+        if raw_value is None:
+            return None
+        return {"raw_status_code": int(raw_value)}
 
 
 class HovalControlStrategySensor(

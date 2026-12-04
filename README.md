@@ -26,7 +26,8 @@ views around it.
 **Contents**
 
 - [Requirements](#requirements) · [Installation](#installation) ·
-  [What you get](#what-you-get) · [Buffer sensors](#buffer-sensors)
+  [What you get](#what-you-get) · [Buffer sensors](#buffer-sensors) ·
+  [Solar module](#solar-module)
 - [Using the heating circuits](#using-the-heating-circuits-climate-entities)
   · [Experimental functions](#experimental-functions)
 - [Using domestic hot water](#using-domestic-hot-water-water_heater-entity)
@@ -148,6 +149,8 @@ You can change the connection later via the entry's three-dot menu →
   [Control strategies](#control-strategies)), and sensors for each circuit's
   flow temperature, flow setpoint and mixing valve. Heating circuits 2 and 3
   only if they are there, see [Options](#options).
+- **Solar thermal system** — the sensors of a solar module, if the
+  installation has one; see [Solar module](#solar-module).
 - **Flow setpoint raise** (experimental, see
   [Flow setpoint raise](#flow-setpoint-raise)) — how much higher than the
   circuit's flow setpoint the heat pump heats.
@@ -176,6 +179,32 @@ shows no value (e.g. a heating buffer with only the top sensor) is created
 disabled, so you can still enable it. With both buffer modules, the heat
 pump has a separate heating buffer (143) and cooling buffer (142), and the
 entities are named **Heating buffer …** and **Cooling buffer …**.
+
+## Solar module
+
+For an installation with a solar thermal system on a TopTronic E solar
+module (SOL, the first one, UnitId 65), the integration shows the module's
+values as sensors:
+
+- per **collector** (up to two): its temperature, flow, return and target
+  temperature, current power, total and partial yield, the solar pump's
+  operating hours and speed, the solar circuit's flow rate, and the status
+  of the solar control ("Off", "Charging", "Fault", "Warning / info")
+- per **solar storage tank** (up to four): its temperature at the bottom
+  and at the top, and its setpoint
+
+The integration looks for the module when it is set up and whenever the
+experimental functions are opened; without one, there are no solar
+entities. The first collector and storage tank always get their sensors; a
+further one only if one of its temperature sensors shows a value, and the
+entities are then numbered (**Solar collector 2 …**). A temperature sensor
+that shows no value is created disabled, so you can still enable it, and
+so is the partial yield.
+
+These sensors haven't been checked on a real installation yet (see
+[REGISTERS.md](REGISTERS.md)); reports are welcome. The entry's diagnostics
+download (three-dot menu → **Download diagnostics**) contains the module's
+raw registers for that.
 
 ## Using the heating circuits (climate entities)
 
