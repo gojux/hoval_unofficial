@@ -417,6 +417,9 @@ LOWEST_OUTPUT_DOWN_INTERVAL = timedelta(minutes=5)
 # left out: right after switching on, the modulation shows odd values.
 START_HOLD_WINDOW = timedelta(minutes=2)  # after the start, to begin the hold
 START_HOLD_MAX = timedelta(minutes=60)
+# A pause that began before a restart is taken up again if it was seen at
+# most this long ago.
+PAUSE_RESTORE_MAX = timedelta(minutes=15)
 SETTLE_SKIP = timedelta(minutes=5)
 SETTLE_FALL = timedelta(minutes=5)
 SETTLE_CHANGE = 3.0
@@ -444,6 +447,13 @@ class AutoRaise:
         self._heating: bool | None = None
         self._pause_other = False
         self._pause_complete = False  # seen from its beginning
+        # When a pause that counts was last seen. Kept across restarts, so
+        # a restart during the pause doesn't hide what came before it.
+        self._pause_at: datetime | None = None
+        try:
+            self._pause_at = datetime.fromisoformat((stored or {})["pause_at"])
+        except (KeyError, TypeError, ValueError):
+            pass
         self._start: datetime | None = None  # start not yet acted on
         # While the start hold lasts. Kept across restarts, so a restart
         # during the hold doesn't end it; dropped on the first poll if the
@@ -473,6 +483,9 @@ class AutoRaise:
             "hold_start": (
                 None if self._hold_start is None else self._hold_start.isoformat()
             ),
+            "pause_at": (
+                None if self._pause_at is None else self._pause_at.isoformat()
+            ),
         }
 
     def observe(self, now: datetime, phase: str | None) -> None:
@@ -486,9 +499,13 @@ class AutoRaise:
                 self._start = now
             self._heating = True
             self._pause_other = False
+            self._pause_at = None
             return
         if self._heating is not False:
-            self._pause_complete = self._heating is True
+            self._pause_complete = self._heating is True or (
+                self._pause_at is not None
+                and now - self._pause_at <= PAUSE_RESTORE_MAX
+            )
         self._heating = False
         self._start = None
         self._hold_start = None
@@ -496,6 +513,8 @@ class AutoRaise:
         self._excess.clear()
         if phase not in (PHASE_DEFROST, PHASE_RESTART_STEP):
             self._pause_other = True
+        counts = self._pause_complete or self._pause_other
+        self._pause_at = now if counts else None
 
     def next_value(
         self,
