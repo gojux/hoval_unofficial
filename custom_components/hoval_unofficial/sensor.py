@@ -226,6 +226,8 @@ class HovalSensor(HovalEntity, SensorEntity):
         self._attr_entity_registry_enabled_default = (
             reg.enabled_default if enabled is None else enabled
         )
+        if reg.diagnostic:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def native_value(self) -> float | None:
@@ -285,6 +287,7 @@ class HovalControllerErrorSensor(
     codes that aren't documented. The raw code is exposed as an attribute."""
 
     _attr_translation_key = CONTROLLER_ERROR_REGISTER.key
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = CONTROLLER_ERROR_OPTIONS
 
@@ -585,6 +588,7 @@ class _HovalStatusCounter(HovalEntity, RestoreSensor):
     poll, as no register holds it. Kept across restarts; only counts while
     Home Assistant runs."""
 
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
 
     def __init__(

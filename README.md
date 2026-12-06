@@ -194,6 +194,9 @@ integration's files are gone; delete them by hand.
   heating"); the heat pump's flow rate and the speed of its circulation
   pump, which help to check the hydraulics, e.g. whether a heating circuit
   pumps more water than the heat pump.
+- Counters and codes are listed under **Diagnostic** on the device page:
+  operating hours, switching cycles, defrost cycles, compressor runtime,
+  the controller's error code and the heat generator's status code.
 - **Domestic hot water (DHW)** — a `water_heater` entity showing tank
   temperature, target temperature, and operating mode. A tank with a second
   sensor at the bottom (SF2) also gets the sensor **Hot water temperature

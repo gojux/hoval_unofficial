@@ -57,6 +57,8 @@ class RegisterDef:
     step: float | None = None
     precision: int | None = None  # suggested number of displayed decimals
     enabled_default: bool = True
+    # Listed under "Diagnostic" on the device page.
+    diagnostic: bool = False
 
     @property
     def register_count(self) -> int:
@@ -346,6 +348,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         data_type="uint32",
         precision=0,
         state_class="total_increasing",
+        diagnostic=True,
     ),
     RegisterDef(
         key="switching_cycles_heat_generator_above_50",
@@ -354,6 +357,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         data_type="uint32",
         precision=0,
         state_class="total_increasing",
+        diagnostic=True,
     ),
     RegisterDef(
         key="operating_hours_heat_generator",
@@ -364,6 +368,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         unit="h",
         state_class="total_increasing",
         device_class="duration",
+        diagnostic=True,
     ),
     RegisterDef(
         key="operating_hours_heat_generator_above_50",
@@ -374,6 +379,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         unit="h",
         state_class="total_increasing",
         device_class="duration",
+        diagnostic=True,
     ),
 
     # --- Diagnostics / status codes (least everyday-relevant) ---
@@ -383,6 +389,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         address=1539,  # same register as 18723 FA status
         data_type="uint16",
         enabled_default=False,
+        diagnostic=True,
     ),
 ]
 
@@ -1555,6 +1562,7 @@ def _solar_collector_sensors(number: int, addresses: dict[str, int]) -> list[Sol
             unit="h",
             device_class="duration",
             state_class="total_increasing",
+            diagnostic=True,
         ),
         sensor("solar_pump_speed", data_type="uint16", precision=0, unit="%"),
         sensor(
