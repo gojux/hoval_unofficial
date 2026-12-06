@@ -786,6 +786,26 @@ counters count in MWh, so a day's value is a small number such as 0.035; to
 see 35 kWh instead, set the entity's display unit to kWh (entity settings →
 **Unit of measurement**).
 
+## Data updates
+
+The integration polls the controller over Modbus TCP, by default every
+20 seconds; see [Connection](#connection) for the interval. There is no
+push: a change made on the controller or in the HovalConnect app shows up
+with the next poll.
+
+- Only the registers of enabled entities are read. Enabling an entity adds
+  its registers to the next poll, disabling it drops them.
+- After a value is written from Home Assistant, the data is read again, so
+  an entity doesn't wait for the next poll to show it.
+- A request that isn't answered is tried up to three times. If the
+  controller doesn't answer at all, the poll fails and the entities become
+  unavailable until a later poll succeeds.
+- A register the controller doesn't have, or answers with an error for, is
+  left out of the polls and tried again every 10 minutes. Its entity has
+  no value meanwhile; the others aren't affected.
+- A room temperature sent to the controller is written when it changes,
+  and at least every 10 minutes.
+
 ## Options
 
 Available under the entry's cog icon (**Configure**) under **Settings →
@@ -845,6 +865,28 @@ installations; an emptied field goes back to its default:
   answer requests sent right after each other. It applies to every request
   to this device ID, also those of other integrations, and each poll takes
   longer by about the gap times the number of requests.
+
+## Known limitations
+
+- **One Modbus connection.** The controller's Modbus server accepts a
+  single client at a time. Anything else that talks Modbus to it needs a
+  proxy, see [Troubleshooting](#troubleshooting).
+- **TopTronic E only.** Models with TopTronic T have no suitable
+  interface.
+- **ECR461 controller.** It has no energy meters and doesn't report
+  defrosting, so the sensors for energy, power, COP and SPF are created
+  disabled and there is no defrost counter.
+- **Counters of the integration.** Defrost cycles and compressor runtime
+  are counted from the heat pump's status and only while Home Assistant
+  runs; what happens during a restart or an outage is missing.
+- **Constant control (strategy 3).** Such a heating circuit has no
+  thermostat, only its sensors, unless the experimental function is on.
+- **Experimental functions.** Cooling, room influence, flow setpoint raise
+  and constant control are tried on few installations and are off by
+  default, see [Experimental functions](#experimental-functions).
+- **Cooling setpoints** need HovalConnect gateway firmware 2.39 or newer.
+- **No time programs.** The week programs are chosen as presets, but they
+  are edited on the controller or in the HovalConnect app.
 
 ## Troubleshooting
 
