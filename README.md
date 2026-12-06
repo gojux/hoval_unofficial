@@ -66,20 +66,31 @@ date.
 
 ## Installation
 
-### Via HACS
+<!-- ha-marketplace:exclude-start -->
+
+### Via the Marketplace or HACS
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gojux&repository=hoval_unofficial&category=integration)
 
-Requires [HACS](https://hacs.xyz) to be installed. Clicking the button
-above adds this repository to HACS on your Home Assistant instance;
-confirm the dialog there, then install the integration from HACS and
-restart Home Assistant.
+The button opens this repository in the Marketplace (Home Assistant
+2026.11 or newer) or in [HACS](https://hacs.xyz) (older versions).
+<!-- HA-COMPAT(2026.11): drop HACS, the Marketplace is always there. -->
+
+- **Marketplace:** follow the dialog, then select **Install**. Without
+  the button: **Settings → Marketplace → Add from link**, enter
+  `gojux/hoval_unofficial` and select **Add**. Adding a repository from a
+  link needs a GitHub connection, which the Marketplace asks for the
+  first time. No restart is needed.
+- **HACS:** confirm the dialog, install the integration from HACS and
+  restart Home Assistant.
 
 ### Manual
 
 1. Copy `custom_components/hoval_unofficial` into the
    `config/custom_components/` directory of your Home Assistant instance.
 2. Restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
 
 ### Setup
 
@@ -107,6 +118,44 @@ an error message is shown in the dialog.
 
 You can change the connection later via the entry's three-dot menu →
 **Reconfigure**, see [Connection](#connection).
+
+### Removal
+
+1. **Settings → Devices & Services** → open the integration → three-dot
+   menu of the entry → **Delete**.
+2. Remove the integration's files:
+   <!-- HA-COMPAT(2026.11): drop HACS, the Marketplace is always there. -->
+   - **Marketplace:** open the integration's page → three-dot menu →
+     **Uninstall**. Home Assistant also offers this when you delete the
+     entry.
+   - **HACS:** remove the integration there.
+   - **Manual installation:** delete
+     `config/custom_components/hoval_unofficial`.
+3. Restart Home Assistant if it asks for it (always with HACS or a manual
+   installation).
+
+Deleting the entry resets what the integration changed on the controller:
+
+- The room temperature register of each circuit a Home Assistant entity
+  was sent to is set to 0, and the control strategy is restored if the
+  integration changed it, see
+  [Room temperature source](#room-temperature-source-per-circuit).
+- The flow setpoint raise of each circuit is written back to the value
+  from before the integration provided it, see
+  [Flow setpoint raise](#flow-setpoint-raise).
+
+The controller must be reachable for this. If it isn't, the entry is
+deleted anyway, the settings stay as they are, and a warning is written
+to the log.
+
+Left as they are: operating modes and setpoints, cooling and the flow
+setpoints of constant control, e.g. for another system taking over the
+heat pump.
+
+Dashboards and cards aren't removed with the integration. A
+[Hoval dashboard](#hoval-dashboard) and each
+[system diagram card](#system-diagram-card) show an error once the
+integration's files are gone; delete them by hand.
 
 ## What you get
 
