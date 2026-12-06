@@ -59,11 +59,184 @@
       },
       "constant_cooling_flow": {
         "default": "mdi:snowflake-thermometer"
+      },
+      "flow_setpoint_raise_hc1": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "flow_setpoint_raise_hc2": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "flow_setpoint_raise_hc3": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "smart_grid_offset_hc1": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_hc2": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_hc3": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_cooling_hc1": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_cooling_hc2": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_cooling_hc3": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_dhw": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_buffer_heating": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_buffer_cooling": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_heating_buffer_heating": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_heating_buffer_cooling": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_cooling_buffer_heating": {
+        "default": "mdi:thermometer-plus"
+      },
+      "smart_grid_offset_cooling_buffer_cooling": {
+        "default": "mdi:thermometer-plus"
       }
     },
     "switch": {
       "flow_setpoint_raise_auto_hc1": {
         "default": "mdi:thermometer-auto"
+      }
+    },
+    "sensor": {
+      "defrost_cycles": {
+        "default": "mdi:snowflake-melt"
+      },
+      "compressor_runtime_heating": {
+        "default": "mdi:timer-outline"
+      },
+      "compressor_runtime_hot_water": {
+        "default": "mdi:timer-outline"
+      },
+      "compressor_runtime_cooling": {
+        "default": "mdi:timer-outline"
+      },
+      "switching_cycles_heat_generator": {
+        "default": "mdi:counter"
+      },
+      "switching_cycles_heat_generator_above_50": {
+        "default": "mdi:counter"
+      },
+      "heat_generator_status_code": {
+        "default": "mdi:numeric"
+      },
+      "modulation": {
+        "default": "mdi:gauge"
+      },
+      "heat_pump_circulation_pump_speed": {
+        "default": "mdi:pump"
+      },
+      "solar_pump_speed": {
+        "default": "mdi:pump"
+      },
+      "mixing_valve_hc1": {
+        "default": "mdi:valve"
+      },
+      "mixing_valve_hc2": {
+        "default": "mdi:valve"
+      },
+      "mixing_valve_hc3": {
+        "default": "mdi:valve"
+      },
+      "cop": {
+        "default": "mdi:speedometer"
+      },
+      "seasonal_performance_factor": {
+        "default": "mdi:chart-line"
+      },
+      "control_strategy": {
+        "default": "mdi:tune-variant"
+      },
+      "flow_setpoint_raise_suggestion_hc1": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "hp_status": {
+        "default": "mdi:heat-pump",
+        "state": {
+          "switched_off": "mdi:power",
+          "heating_mode": "mdi:fire",
+          "active_cooling": "mdi:snowflake",
+          "passive_cooling": "mdi:snowflake",
+          "hot_water": "mdi:water-boiler",
+          "defrost": "mdi:snowflake-melt",
+          "lock": "mdi:lock",
+          "energy_ore_block": "mdi:lock",
+          "frost_protection": "mdi:snowflake-alert",
+          "hd_fault": "mdi:alert-circle",
+          "low_pressure_fault": "mdi:alert-circle",
+          "inverter_modbus_fault": "mdi:alert-circle",
+          "safety_chain_fault": "mdi:alert-circle",
+          "heat_source_fault": "mdi:alert-circle",
+          "hot_gas_fault": "mdi:alert-circle",
+          "evaporator_sensor_fault": "mdi:alert-circle",
+          "ecm35x_fault": "mdi:alert-circle",
+          "condenser_flow_fault": "mdi:alert-circle",
+          "primary_min_pressure_fault": "mdi:alert-circle",
+          "primary_max_pressure_fault": "mdi:alert-circle",
+          "condenser_min_pressure_fault": "mdi:alert-circle",
+          "condenser_max_pressure_fault": "mdi:alert-circle",
+          "hd_sensor_fault": "mdi:alert-circle",
+          "starting_current_limiter_fault": "mdi:alert-circle",
+          "phase_converter_fault": "mdi:alert-circle",
+          "primary_flow_fault": "mdi:alert-circle",
+          "hp_return_sensor_fault": "mdi:alert-circle"
+        }
+      },
+      "heating_circuit_status": {
+        "default": "mdi:radiator",
+        "state": {
+          "switched_off": "mdi:radiator-off",
+          "normal_cooling": "mdi:snowflake",
+          "comfort_cooling": "mdi:snowflake",
+          "eco_cooling": "mdi:snowflake",
+          "party_cooling": "mdi:snowflake",
+          "eco_heating": "mdi:leaf",
+          "frost_protection": "mdi:snowflake-alert",
+          "holiday": "mdi:beach",
+          "party": "mdi:party-popper",
+          "fault": "mdi:alert-circle",
+          "manual": "mdi:hand-back-right"
+        }
+      },
+      "controller_error_code": {
+        "default": "mdi:alert-circle",
+        "state": {
+          "no_error": "mdi:check-circle"
+        }
+      },
+      "smart_grid_status": {
+        "default": "mdi:transmission-tower",
+        "state": {
+          "locked": "mdi:lock",
+          "preferred_operation": "mdi:arrow-up-bold",
+          "forced_consumption": "mdi:flash",
+          "inactive": "mdi:transmission-tower-off"
+        }
+      },
+      "solar_status": {
+        "default": "mdi:solar-power",
+        "state": {
+          "off": "mdi:power",
+          "charging": "mdi:solar-power",
+          "fault": "mdi:alert-circle",
+          "warning": "mdi:alert"
+        }
       }
     },
     "select": {
@@ -74,6 +247,12 @@
           "off": "mdi:power",
           "cool": "mdi:snowflake"
         }
+      },
+      "smart_grid_trigger": {
+        "default": "mdi:transmission-tower"
+      },
+      "smart_grid_mode": {
+        "default": "mdi:transmission-tower"
       }
     }
   }

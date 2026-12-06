@@ -220,7 +220,6 @@ class HovalSensor(HovalEntity, SensorEntity):
         self._attr_native_unit_of_measurement = reg.unit
         self._attr_device_class = reg.device_class
         self._attr_state_class = reg.state_class
-        self._attr_icon = reg.icon
         if reg.precision is not None:
             self._attr_suggested_display_precision = reg.precision
         self._attr_entity_registry_enabled_default = (
@@ -623,7 +622,6 @@ class HovalDefrostCyclesSensor(_HovalStatusCounter):
     defrost. A defrost already going on when Home Assistant starts isn't
     counted, so one isn't counted twice across a restart."""
 
-    _attr_icon = "mdi:snowflake-melt"
     _attr_suggested_display_precision = 0
 
     def __init__(self, coordinator: HovalModbusCoordinator, entry: ConfigEntry) -> None:
@@ -660,7 +658,6 @@ class HovalCompressorRuntimeSensor(_HovalStatusCounter):
     mode's status to the next poll. Counted in seconds, shown in whole
     minutes, so the state changes at most once per minute."""
 
-    _attr_icon = "mdi:timer-outline"
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
     _attr_suggested_unit_of_measurement = UnitOfTime.HOURS

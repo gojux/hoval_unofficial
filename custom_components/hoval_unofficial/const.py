@@ -50,7 +50,6 @@ class RegisterDef:
     unit: str | None = None
     device_class: str | None = None
     state_class: str | None = "measurement"
-    icon: str | None = None
     writable: bool = False       # only relevant for number/switch
     min_value: float | None = None
     max_value: float | None = None
