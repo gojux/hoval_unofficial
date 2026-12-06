@@ -16,6 +16,11 @@ from .coordinator import HovalModbusCoordinator
 from .raise_control import FlowSetpointRaiseControl
 
 
+# No limit on updates and actions of this platform running at the same
+# time.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,

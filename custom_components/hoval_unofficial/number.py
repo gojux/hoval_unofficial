@@ -54,6 +54,11 @@ CHANGE_CONFIRMATION_TIMEOUT = timedelta(seconds=90)
 ATTR_CHANGE_PENDING = "change_pending"
 
 
+# No limit on updates and actions of this platform running at the same
+# time.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,

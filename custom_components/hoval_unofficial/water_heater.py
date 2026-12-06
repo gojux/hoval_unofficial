@@ -64,6 +64,11 @@ TEMPERATURE_CHANGE_CONFIRMATION_TIMEOUT = timedelta(seconds=90)
 TEMPERATURE_CONFIRMATION_EPSILON = 0.05
 
 
+# No limit on updates and actions of this platform running at the same
+# time.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,

@@ -83,6 +83,11 @@ from .raise_control import POLLED_KEYS, FlowSetpointRaiseControl
 from .room_temp import has_room_sensor
 
 
+# No limit on updates and actions of this platform running at the same
+# time.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
