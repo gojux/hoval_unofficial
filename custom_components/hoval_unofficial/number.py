@@ -12,7 +12,7 @@ from homeassistant.components.number import (
     RestoreNumber,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -140,6 +140,8 @@ class HovalNumber(HovalEntity, NumberEntity):
     # An input box instead of a slider: offsets need exact values, and every
     # slider release would write to the controller right away.
     _attr_mode = NumberMode.BOX
+    # Settings of the installation rather than everyday controls.
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,

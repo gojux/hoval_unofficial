@@ -5,6 +5,7 @@ from typing import Any
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -47,6 +48,7 @@ async def async_setup_entry(
                 value_map=SMART_GRID_TRIGGER_MAP,
                 option_to_value=SMART_GRID_TRIGGER_OPTION_TO_VALUE,
                 options=SMART_GRID_TRIGGER_OPTIONS,
+                entity_category=EntityCategory.CONFIG,
             ),
             HovalMappedSelect(
                 coordinator,
@@ -76,6 +78,7 @@ class HovalMappedSelect(HovalEntity, SelectEntity):
         value_map: dict[int, str],
         option_to_value: dict[str, int],
         options: list[str],
+        entity_category: EntityCategory | None = None,
     ) -> None:
         super().__init__(coordinator, entry, context=[reg.key])
         self._reg = reg
@@ -83,6 +86,7 @@ class HovalMappedSelect(HovalEntity, SelectEntity):
         self._option_to_value = option_to_value
         self._attr_translation_key = reg.key
         self._attr_options = options
+        self._attr_entity_category = entity_category
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         self._attr_entity_registry_enabled_default = reg.enabled_default
 

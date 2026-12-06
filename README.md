@@ -517,7 +517,8 @@ all if the heat pump has a buffer module (PS): then the function is missing
 under **Experimental functions**.
 
 While the function is on, each circuit at strategy 0 or 1 gets a `number`
-entity **Flow setpoint raise heating circuit …**. The circuit's form in the options sets its range, **Lowest / Highest flow
+entity **Flow setpoint raise heating circuit …**, listed under
+**Configuration** on the device page. The circuit's form in the options sets its range, **Lowest / Highest flow
 setpoint raise** (default 0–3 K, at most 10 K), and shows the raise
 currently on the controller.
 
@@ -641,6 +642,9 @@ set, in this order:
 
 1. **Smart Grid trigger** → **System bus**
 2. **Smart Grid control** → **Preferred operation**
+
+On the device page, the trigger and the offsets are listed under
+**Configuration**, Smart Grid control under **Controls**.
 
 While active, the **Smart Grid offset** number entities add a Kelvin offset
 on top of the controller's own setpoints — e.g. raising the DHW offset
