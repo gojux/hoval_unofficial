@@ -1,8 +1,10 @@
 {
   "domain": "hoval_unofficial",
   "name": "Hoval Heat Pump Integration (unofficial)",
+  "categories": ["climate.heat_pumps_air_conditioning"],
   "codeowners": ["@gojux"],
   "config_flow": true,
+  "connectivity": ["modbus"],
   "dependencies": ["frontend", "http", "modbus", "websocket_api"],
   "documentation": "https://github.com/gojux/hoval_unofficial",
   "iot_class": "local_polling",
