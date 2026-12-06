@@ -233,7 +233,12 @@ class HovalNumber(CoordinatorEntity[HovalModbusCoordinator], NumberEntity):
         ):
             raise ServiceValidationError(
                 f"{self._raise_circuit.key} cools: its flow setpoint raise stays "
-                "at the installer's value until it heats again."
+                "at the installer's value until it heats again.",
+                translation_domain=DOMAIN,
+                translation_key="raise_while_cooling",
+                translation_placeholders={
+                    "circuit": self._raise_circuit.key.removeprefix("heating_circuit_"),
+                },
             )
         self._pending = value
         self._pending_since = dt_util.utcnow()
@@ -313,7 +318,13 @@ class HovalCoolingFlowSetpointNumber(
             raise ServiceValidationError(
                 f"{self._hc.key} no longer has a control strategy with cooling "
                 f"({strategy}); save the heating circuit in the integration's "
-                "options again."
+                "options again.",
+                translation_domain=DOMAIN,
+                translation_key="cooling_strategy_changed",
+                translation_placeholders={
+                    "circuit": self._hc.key.removeprefix("heating_circuit_"),
+                    "strategy": str(strategy),
+                },
             )
         await self.coordinator.async_write_value(self._reg, value)
 

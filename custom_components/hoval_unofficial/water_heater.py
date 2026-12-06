@@ -363,7 +363,9 @@ class HovalWaterHeater(
             raise ServiceValidationError(
                 f"Cannot set a target DHW temperature while in operation "
                 f"mode {self.current_operation!r} -- only supported in "
-                f"{DHW_STATE_CONSTANT!r} or {STATE_ECO!r}."
+                f"{DHW_STATE_CONSTANT!r} or {STATE_ECO!r}.",
+                translation_domain=DOMAIN,
+                translation_key="dhw_temperature_not_settable",
             )
 
         # The controller adds an active Smart Grid offset on top of the base

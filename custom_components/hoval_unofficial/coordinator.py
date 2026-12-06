@@ -28,6 +28,7 @@ from modbus_connection import (
 )
 
 from .const import (
+    DOMAIN,
     DataType,
     RegisterDef,
     RegisterType,
@@ -561,7 +562,15 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
         try:
             await write_register(self.unit, reg, value)
         except ModbusError as err:
-            raise UpdateFailed(f"Modbus error while writing {reg.key}: {err}") from err
+            raise UpdateFailed(
+                f"Modbus error while writing {reg.key}: {err}",
+                translation_domain=DOMAIN,
+                translation_key="write_failed",
+                translation_placeholders={
+                    "register": reg.key,
+                    "error": str(err),
+                },
+            ) from err
 
         if refresh:
             await self.async_request_refresh()

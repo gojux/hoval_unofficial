@@ -769,7 +769,12 @@ class HovalRoomClimate(
             raise ServiceValidationError(
                 f"{self._hc.key} cools by the outdoor temperature; its cooling "
                 "room setpoints are only written with the experimental function "
-                "\"Cooling\" turned on."
+                "\"Cooling\" turned on.",
+                translation_domain=DOMAIN,
+                translation_key="cooling_setpoint_needs_cooling_function",
+                translation_placeholders={
+                    "circuit": self._hc.key.removeprefix("heating_circuit_"),
+                },
             )
         if target_reg is None:
             _LOGGER.warning(
@@ -787,7 +792,12 @@ class HovalRoomClimate(
                 f"Cannot set a target temperature for {self._hc.key} while "
                 f"in mode {self.hvac_mode!r} / preset {self.preset_mode!r} "
                 f"-- only supported in {HVACMode.HEAT!r} (Constant), or "
-                f"{HVACMode.AUTO!r} (Auto) with the {PRESET_ECO!r} preset."
+                f"{HVACMode.AUTO!r} (Auto) with the {PRESET_ECO!r} preset.",
+                translation_domain=DOMAIN,
+                translation_key="target_temperature_not_settable",
+                translation_placeholders={
+                    "circuit": self._hc.key.removeprefix("heating_circuit_"),
+                },
             )
 
         # The controller adds an active Smart Grid offset on top of the base
@@ -849,7 +859,12 @@ class HovalRoomClimate(
         if not self._cooling_supported:
             raise ServiceValidationError(
                 f"{self._hc.key} can't cool: its control strategy didn't include "
-                "cooling when it was last saved in the integration's options."
+                "cooling when it was last saved in the integration's options.",
+                translation_domain=DOMAIN,
+                translation_key="cooling_not_supported",
+                translation_placeholders={
+                    "circuit": self._hc.key.removeprefix("heating_circuit_"),
+                },
             )
         strategy = int(
             await self.coordinator.async_read_value(self._hc.control_strategy_reg)
@@ -858,7 +873,13 @@ class HovalRoomClimate(
             raise ServiceValidationError(
                 f"{self._hc.key} no longer has a control strategy with cooling "
                 f"({strategy}); save the heating circuit in the integration's "
-                "options again."
+                "options again.",
+                translation_domain=DOMAIN,
+                translation_key="cooling_strategy_changed",
+                translation_placeholders={
+                    "circuit": self._hc.key.removeprefix("heating_circuit_"),
+                    "strategy": str(strategy),
+                },
             )
         heating_reg = self._hc.heating_constant_flow_reg
         if await self.coordinator.async_read_value(heating_reg):

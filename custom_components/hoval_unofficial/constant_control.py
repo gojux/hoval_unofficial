@@ -171,14 +171,28 @@ class ConstantFlowControl:
         if strategy != CONTROL_STRATEGY_CONSTANT:
             raise ServiceValidationError(
                 f"{self.hc.key} no longer runs on constant control ({strategy}); "
-                "save the heating circuit in the integration's options again."
+                "save the heating circuit in the integration's options again.",
+                translation_domain=DOMAIN,
+                translation_key="constant_strategy_changed",
+                translation_placeholders={
+                    "circuit": self.hc.key.removeprefix("heating_circuit_"),
+                    "strategy": str(strategy),
+                },
             )
 
     async def async_set_mode(self, mode: str) -> None:
         """Checks the request and switches the mode in the background, since
         switching takes a while."""
         if mode not in self.modes:
-            raise ServiceValidationError(f"{self.hc.key}: mode {mode} isn't offered")
+            raise ServiceValidationError(
+                f"{self.hc.key}: mode {mode} isn't offered",
+                translation_domain=DOMAIN,
+                translation_key="constant_mode_not_offered",
+                translation_placeholders={
+                    "circuit": self.hc.key.removeprefix("heating_circuit_"),
+                    "mode": mode,
+                },
+            )
         await self._async_check_strategy()
         self.pending_mode = mode
         self._notify()

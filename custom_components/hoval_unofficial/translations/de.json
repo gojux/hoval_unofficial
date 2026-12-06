@@ -763,5 +763,34 @@
       "title": "Raumtemperatur von Heizkreis {circuit} wird nicht aktualisiert",
       "description": "{entity_id} liefert seit 30 Minuten keine verwendbare Temperatur (nicht verfügbar, außerhalb 5–40 °C oder seit 2 Stunden keine Meldung). Stattdessen wird der Raum-Sollwert an die Steuerung übertragen, die Raumtemperatur wirkt sich also nicht auf die Vorlauftemperatur aus. Repariere die Entität oder wähle in den Optionen der Integration eine andere Quelle."
     }
+  },
+  "exceptions": {
+    "target_temperature_not_settable": {
+      "message": "Der Raum-Sollwert von Heizkreis {circuit} lässt sich in diesem Modus nicht einstellen. Das geht nur im Modus „Heizen“ oder im Modus „Auto“ mit der Voreinstellung „Eco“."
+    },
+    "cooling_setpoint_needs_cooling_function": {
+      "message": "Heizkreis {circuit} kühlt witterungsgeführt. Seine Raum-Sollwerte für das Kühlen werden nur geschrieben, wenn die experimentelle Funktion „Kühlen“ eingeschaltet ist."
+    },
+    "cooling_not_supported": {
+      "message": "Heizkreis {circuit} kann nicht kühlen: Seine Regelstrategie enthielt kein Kühlen, als er zuletzt in den Optionen der Integration gespeichert wurde."
+    },
+    "cooling_strategy_changed": {
+      "message": "Heizkreis {circuit} hat keine Regelstrategie mit Kühlen mehr ({strategy}). Speichere den Heizkreis in den Optionen der Integration erneut."
+    },
+    "constant_strategy_changed": {
+      "message": "Heizkreis {circuit} läuft nicht mehr mit Konstantregelung ({strategy}). Speichere den Heizkreis in den Optionen der Integration erneut."
+    },
+    "constant_mode_not_offered": {
+      "message": "Heizkreis {circuit}: Der Modus „{mode}“ wird nicht angeboten."
+    },
+    "raise_while_cooling": {
+      "message": "Heizkreis {circuit} kühlt. Die Überhöhung des Vorlauf-Solls bleibt auf dem Wert des Installateurs, bis er wieder heizt."
+    },
+    "dhw_temperature_not_settable": {
+      "message": "Die Warmwasser-Solltemperatur lässt sich in diesem Modus nicht einstellen. Das geht nur in „Konstant“ oder „Eco“."
+    },
+    "write_failed": {
+      "message": "Das Schreiben auf die Steuerung ist fehlgeschlagen ({register}): {error}"
+    }
   }
 }

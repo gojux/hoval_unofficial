@@ -763,5 +763,34 @@
       "title": "Room temperature for heating circuit {circuit} is not being updated",
       "description": "{entity_id} has had no usable temperature for 30 minutes (unavailable, outside 5–40 °C, or no report for 2 hours). The room setpoint is sent to the controller instead, so the room temperature has no effect on the flow temperature. Fix the entity, or choose another source under the integration's options."
     }
+  },
+  "exceptions": {
+    "target_temperature_not_settable": {
+      "message": "The room setpoint of heating circuit {circuit} can't be set in this mode, only in the mode \"Heat\" or in the mode \"Auto\" with the preset \"Eco\"."
+    },
+    "cooling_setpoint_needs_cooling_function": {
+      "message": "Heating circuit {circuit} cools by the outdoor temperature. Its cooling room setpoints are only written with the experimental function \"Cooling\" turned on."
+    },
+    "cooling_not_supported": {
+      "message": "Heating circuit {circuit} can't cool: its control strategy didn't include cooling when it was last saved in the integration's options."
+    },
+    "cooling_strategy_changed": {
+      "message": "Heating circuit {circuit} no longer has a control strategy with cooling ({strategy}). Save the heating circuit in the integration's options again."
+    },
+    "constant_strategy_changed": {
+      "message": "Heating circuit {circuit} no longer runs on constant control ({strategy}). Save the heating circuit in the integration's options again."
+    },
+    "constant_mode_not_offered": {
+      "message": "Heating circuit {circuit}: the mode \"{mode}\" isn't offered."
+    },
+    "raise_while_cooling": {
+      "message": "Heating circuit {circuit} cools. Its flow setpoint raise stays at the installer's value until it heats again."
+    },
+    "dhw_temperature_not_settable": {
+      "message": "The hot water target temperature can't be set in this mode, only in \"Constant\" or \"Eco\"."
+    },
+    "write_failed": {
+      "message": "Writing to the controller failed ({register}): {error}"
+    }
   }
 }
