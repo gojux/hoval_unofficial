@@ -101,6 +101,8 @@ EXPECTED_DISABLED_SUBSTRINGS = [
     "flow_rate",
     "pump_speed",
     "setpoint_raise",
+    "room_temperature_heating_circuit",
+    "room_setpoint_heating_circuit",
 ]
 
 
@@ -679,7 +681,10 @@ def wait_for_current_temperature(token: str, expected: float | None) -> None:
     while time.monotonic() < deadline:
         states = request("GET", "/api/states", token=token)
         climate = next(
-            s for s in states if s["entity_id"].endswith("_heating_circuit_1")
+            s
+            for s in states
+            if s["entity_id"].startswith("climate.")
+            and s["entity_id"].endswith("_heating_circuit_1")
         )
         current = climate["attributes"].get("current_temperature")
         if current == expected:
@@ -688,21 +693,114 @@ def wait_for_current_temperature(token: str, expected: float | None) -> None:
     raise SystemExit(f"current_temperature is {current}, expected {expected}")
 
 
+def registered_entity(token: str, entry_id: str, key: str) -> dict:
+    """The entity registry's entry of the entity with a register's key."""
+    registry = ws_command(token, {"type": "config/entity_registry/list"})["result"]
+    return next(e for e in registry if e.get("unique_id") == f"{entry_id}_{key}")
+
+
+def set_entity_disabled(token: str, entry_id: str, key: str, disabled: bool) -> str:
+    """Enables or disables an entity as a user would; returns its entity ID.
+    Home Assistant reloads the entry on its own after enabling."""
+    entity_id = registered_entity(token, entry_id, key)["entity_id"]
+    answer = ws_command(
+        token,
+        {
+            "type": "config/entity_registry/update",
+            "entity_id": entity_id,
+            "disabled_by": "user" if disabled else None,
+        },
+    )
+    if not answer.get("success"):
+        raise SystemExit(f"Changing {entity_id} in the entity registry failed: {answer}")
+    return entity_id
+
+
 def check_reading_room_sensor(token: str, entry_id: str) -> None:
+    room, setpoint = ROOM_REGISTERS[1], SETPOINT_REGISTERS[1]
+    sensor_keys = ("current_room_temp_hc1", "read_setpoint_hc1")
+    room_sensor = "_room_temperature_heating_circuit_1"
+    setpoint_sensor = "_current_room_setpoint_heating_circuit_1"
+
+    def unknown(state: dict) -> bool:
+        return state["state"] == "unknown"
+
+    def reads(expected: float):
+        def check(state: dict) -> bool:
+            try:
+                return float(state["state"]) == expected
+            except ValueError:
+                return False
+
+        return check
+
+    for key in sensor_keys:
+        if registered_entity(token, entry_id, key)["disabled_by"] != "integration":
+            raise SystemExit(f"The sensor {key} isn't disabled by default")
+    own_sensors = [
+        set_entity_disabled(token, entry_id, key, False) for key in sensor_keys
+    ]
+    # No source is chosen, so the climate entity doesn't read the register.
+    wait_for_attribute(token, room_sensor, unknown)
+    wait_for_attribute(token, setpoint_sensor, reads(read_sim(setpoint) / 10))
+    print("OK: the room sensors can be enabled, register value 0 is no room temperature")
+
     configure_circuit(
         token, entry_id, 1, {"current_temp_source": "modbus", "room_influence": False}
     )
     wait_for_current_temperature(token, None)
     print("OK: register value 0 is shown as no current temperature")
 
-    write_sim(ROOM_REGISTERS[1], 215)
+    write_sim(room, 215)
     wait_for_current_temperature(token, 21.5)
+    wait_for_attribute(token, room_sensor, reads(21.5))
     print("OK: a room sensor's value is shown")
 
-    write_sim(ROOM_REGISTERS[1], 0)
     configure_circuit(
         token, entry_id, 1, {"current_temp_source": "none", "room_influence": False}
     )
+    write_sim(room, 220)
+    wait_for_attribute(token, room_sensor, reads(22.0))
+    wait_for_current_temperature(token, None)
+    print("OK: the room temperature sensor reads the register without a chosen source")
+
+    form = open_circuit_form(token, entry_id, 1)
+    excluded = form_fields(form)["current_temp_entity_id"]["selector"]["entity"].get(
+        "exclude_entities", []
+    )
+    if sorted(excluded) != sorted(own_sensors):
+        raise SystemExit(f"The circuit's own sensors are offered as a source: {excluded}")
+    print("OK: the circuit's own sensors aren't offered as a source")
+
+    # While sending, the register holds the value of the entity sent.
+    write_sim(room, 0)
+    set_source_state(token, "23.0")
+    configure_circuit(
+        token,
+        entry_id,
+        1,
+        {
+            "current_temp_source": "entity_write",
+            "current_temp_entity_id": SOURCE_ENTITY,
+            "room_influence": False,
+        },
+    )
+    expect_sim(room, 230)
+    wait_for_current_temperature(token, 23.0)
+    # The changed setpoint shows that the register was polled since.
+    write_sim(setpoint, 205)
+    wait_for_attribute(token, setpoint_sensor, reads(20.5))
+    if not unknown(entity_state(token, room_sensor)):
+        raise SystemExit("The room temperature sensor shows the value sent")
+    print("OK: the room temperature sensor has no value while a temperature is sent")
+
+    configure_circuit(
+        token, entry_id, 1, {"current_temp_source": "none", "room_influence": False}
+    )
+    expect_sim(room, 0)
+    write_sim(setpoint, 200)
+    for key in sensor_keys:
+        set_entity_disabled(token, entry_id, key, True)
 
 
 def check_schema_card(token: str, entry_id: str) -> None:

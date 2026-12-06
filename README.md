@@ -132,6 +132,13 @@ You can change the connection later via the entry's three-dot menu →
   only count while Home Assistant runs and are kept across restarts. With
   their long-term statistics they can be used e.g. for a warning after many
   defrosts or for the share of a day the heat pump heats.
+- **Room sensors per heating circuit**, disabled by default — the **room
+  temperature** measured by the room sensor connected to the controller and
+  the **current room setpoint**, the values the thermostat shows, as sensors
+  of their own. Unlike the thermostat's attributes they get long-term
+  statistics and can be the source of helpers, e.g. an average. The room
+  temperature has no value without a room sensor and while a Home Assistant
+  entity is [sent to the controller](#room-temperature-source-per-circuit).
 - **Diagnostic sensors**, disabled by default — per heating circuit its
   control strategy (e.g. "Weather-compensated with room influence") and its
   current status (e.g. "Normal heating" or "Smart Grid preferred operation,

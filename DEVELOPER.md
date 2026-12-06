@@ -96,7 +96,14 @@ integration. For installation and usage as an end user, see
   `HovalControllerErrorSensor` (error code, 255 = no error), the Smart
   Grid status sensor, `HovalSolarStatusSensor` per found solar collector
   and, per heating circuit, the control strategy and
-  status sensors (diagnostic, disabled by default), and the suggested flow
+  status sensors (diagnostic, disabled by default), per heating circuit
+  `HovalRoomTemperatureSensor` and `HovalRoomSetpointSensor` (disabled by
+  default; they read `room_actual_temp_reg` / `read_setpoint_reg`, the
+  registers of the climate entity, so a register is still polled once; the
+  room temperature is `None` for a register value that isn't a sensor
+  reading, `has_room_sensor`, and with the source `entity_write`, when the
+  register holds the integration's own value; the options flow leaves both
+  out of the circuit's source entities), and the suggested flow
   setpoint raise of heating circuit 1 (diagnostic; only while
   `flow_setpoint_raise_learning`, see `raise_control.py`)
 - `flow_setpoint_raise.py` – works out the suggested flow setpoint raise

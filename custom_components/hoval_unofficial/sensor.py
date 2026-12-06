@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory, UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -42,6 +42,8 @@ from .const import (
     CONTROL_STRATEGY_MAP,
     CONTROL_STRATEGY_OPTIONS,
     CONTROL_STRATEGY_UNKNOWN,
+    CURRENT_TEMP_SOURCE_ENTITY_WRITE,
+    DEFAULT_CURRENT_TEMP_SOURCE,
     DOMAIN,
     HEATING_CIRCUIT_STATUS_MAP,
     HEATING_CIRCUIT_STATUS_OPTIONS,
@@ -73,10 +75,12 @@ from .const import (
     buffer_sensor_found_key,
     found_buffer_modules,
     cooling_enabled,
+    current_temp_source_key,
     present_circuits,
 )
 from .coordinator import HovalModbusCoordinator
 from .raise_control import POLLED_KEYS, FlowSetpointRaiseControl
+from .room_temp import has_room_sensor
 
 
 async def async_setup_entry(
@@ -160,6 +164,10 @@ async def async_setup_entry(
     entities.extend(
         HovalHeatingCircuitStatusSensor(coordinator, entry, hc) for hc in circuits
     )
+    entities.extend(
+        HovalRoomTemperatureSensor(coordinator, entry, hc) for hc in circuits
+    )
+    entities.extend(HovalRoomSetpointSensor(coordinator, entry, hc) for hc in circuits)
     if defrost_status_present(entry.options):
         entities.append(HovalDefrostCyclesSensor(coordinator, entry))
     entities.append(
@@ -497,6 +505,96 @@ class HovalHeatingCircuitStatusSensor(
         if raw_value is None:
             return None
         return {"raw_status_code": int(raw_value)}
+
+
+class _HovalCircuitTemperatureSensor(
+    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+):
+    """A temperature the climate entity of a heating circuit shows as an
+    attribute, as a sensor of its own: with long-term statistics and usable
+    as the source of helpers. Disabled by default."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(
+        self,
+        coordinator: HovalModbusCoordinator,
+        entry: ConfigEntry,
+        heating_circuit: HeatingCircuit,
+        reg: RegisterDef,
+    ) -> None:
+        super().__init__(coordinator, context=[reg.key])
+        self._reg = reg
+        self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
+        self._attr_translation_placeholders = {
+            "circuit": heating_circuit.key.removeprefix("heating_circuit_")
+        }
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            manufacturer="Hoval (Modbus)",
+            model="Heat Pump Controller",
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        return self.coordinator.data.get(self._reg.key)
+
+
+class HovalRoomTemperatureSensor(_HovalCircuitTemperatureSensor):
+    """The room temperature of a heating circuit, measured by the room
+    sensor connected to the controller. Without a sensor the register reads
+    0, and while a Home Assistant entity is sent to the controller it holds
+    the integration's own value; neither is a measurement, so the sensor has
+    no value then."""
+
+    _attr_translation_key = "room_temperature"
+
+    def __init__(
+        self,
+        coordinator: HovalModbusCoordinator,
+        entry: ConfigEntry,
+        heating_circuit: HeatingCircuit,
+    ) -> None:
+        super().__init__(
+            coordinator, entry, heating_circuit, heating_circuit.room_actual_temp_reg
+        )
+        source_key = current_temp_source_key(heating_circuit)
+        self._sending = (
+            entry.options.get(
+                source_key, entry.data.get(source_key, DEFAULT_CURRENT_TEMP_SOURCE)
+            )
+            == CURRENT_TEMP_SOURCE_ENTITY_WRITE
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        if self._sending:
+            return None
+        value = super().native_value
+        return value if value is not None and has_room_sensor(value) else None
+
+
+class HovalRoomSetpointSensor(_HovalCircuitTemperatureSensor):
+    """The room setpoint a heating circuit currently controls to, as the
+    controller reports it."""
+
+    _attr_translation_key = "room_setpoint"
+
+    def __init__(
+        self,
+        coordinator: HovalModbusCoordinator,
+        entry: ConfigEntry,
+        heating_circuit: HeatingCircuit,
+    ) -> None:
+        super().__init__(
+            coordinator, entry, heating_circuit, heating_circuit.read_setpoint_reg
+        )
 
 
 class HovalFlowSetpointRaiseSuggestionSensor(

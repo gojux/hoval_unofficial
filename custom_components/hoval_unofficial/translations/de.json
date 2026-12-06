@@ -303,6 +303,12 @@
           "unknown": "Unbekannt"
         }
       },
+      "room_temperature": {
+        "name": "Raumtemperatur Heizkreis {circuit}"
+      },
+      "room_setpoint": {
+        "name": "Aktueller Raum-Sollwert Heizkreis {circuit}"
+      },
       "heating_circuit_status": {
         "name": "Status Heizkreis {circuit}",
         "state": {

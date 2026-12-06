@@ -13,10 +13,11 @@ from homeassistant.const import (
     CONF_PORT,
     CONF_SCAN_INTERVAL,
     CONF_TIMEOUT,
+    Platform,
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult, section
-from homeassistant.helpers import selector
+from homeassistant.helpers import entity_registry as er, selector
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
@@ -870,11 +871,27 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
                     )
                 )
             )
+            # The circuit's own temperature sensors only repeat what the
+            # controller holds, so they aren't offered as a source.
+            registry = er.async_get(self.hass)
+            own_sensors = [
+                entity_id
+                for reg in (hc.room_actual_temp_reg, hc.read_setpoint_reg)
+                if (
+                    entity_id := registry.async_get_entity_id(
+                        Platform.SENSOR,
+                        DOMAIN,
+                        f"{self.config_entry.entry_id}_{reg.key}",
+                    )
+                )
+            ]
             # Always shown, but only relevant for the entity-based sources.
             schema[vol.Optional(FIELD_ENTITY, **entity_field_kwargs)] = (
                 selector.EntitySelector(
                     selector.EntitySelectorConfig(
-                        domain="sensor", device_class="temperature"
+                        domain="sensor",
+                        device_class="temperature",
+                        exclude_entities=own_sensors,
                     )
                 )
             )

@@ -319,6 +319,12 @@
           "unknown": "Unknown"
         }
       },
+      "room_temperature": {
+        "name": "Room temperature heating circuit {circuit}"
+      },
+      "room_setpoint": {
+        "name": "Current room setpoint heating circuit {circuit}"
+      },
       "heating_circuit_status": {
         "name": "Status heating circuit {circuit}",
         "state": {
