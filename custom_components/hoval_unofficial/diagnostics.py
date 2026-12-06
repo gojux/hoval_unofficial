@@ -10,7 +10,7 @@ from homeassistant.loader import async_get_integration
 from modbus_connection import ModbusError
 
 from .const import DOMAIN, CONF_DEVICE_ID
-from .coordinator import HovalConfigEntry, read_registers
+from .coordinator import HovalConfigEntry, HovalModbusCoordinator, read_registers
 
 REDACTED = "**REDACTED**"
 TO_REDACT = {"host", "name", "title"}
