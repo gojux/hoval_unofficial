@@ -422,9 +422,7 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
         """Turns experimental functions on, which are then set up where they
         belong, e.g. in a heating circuit's form. Turning one off can need a
         confirmation first (see _async_finish_experimental)."""
-        coordinator: HovalModbusCoordinator | None = self.hass.data.get(
-            DOMAIN, {}
-        ).get(self.config_entry.entry_id)
+        coordinator = _loaded_coordinator(self.config_entry)
         if coordinator is None:
             return self.async_abort(reason="not_loaded")
         # With a buffer module, the flow setpoint raise isn't offered (Hoval).
@@ -532,9 +530,7 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
         off."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            coordinator = self.hass.data.get(DOMAIN, {}).get(
-                self.config_entry.entry_id
-            )
+            coordinator = _loaded_coordinator(self.config_entry)
             if coordinator is None:
                 return self.async_abort(reason="not_loaded")
             try:
@@ -596,9 +592,7 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
         and only then saves turning the experimental function off."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            coordinator = self.hass.data.get(DOMAIN, {}).get(
-                self.config_entry.entry_id
-            )
+            coordinator = _loaded_coordinator(self.config_entry)
             if coordinator is None:
                 return self.async_abort(reason="not_loaded")
             try:
@@ -674,9 +668,7 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
     async def _async_detect_dhw_bottom_sensor(self, options: dict[str, Any]) -> None:
         """Looks for the hot water tank's bottom sensor again, e.g. one fitted
         later. Keeps what is stored if the controller can't be read."""
-        coordinator: HovalModbusCoordinator | None = self.hass.data.get(
-            DOMAIN, {}
-        ).get(self.config_entry.entry_id)
+        coordinator = _loaded_coordinator(self.config_entry)
         if coordinator is None or not dhw_present(options):
             return
         try:
@@ -709,9 +701,7 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
     async def async_step_circuit(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        coordinator: HovalModbusCoordinator | None = self.hass.data.get(
-            DOMAIN, {}
-        ).get(self.config_entry.entry_id)
+        coordinator = _loaded_coordinator(self.config_entry)
         if coordinator is None:
             return self.async_abort(reason="not_loaded")
 
@@ -1031,6 +1021,13 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
         return translations.get(
             f"component.{DOMAIN}.entity.sensor.control_strategy.state.{key}", key
         )
+
+
+def _loaded_coordinator(
+    entry: config_entries.ConfigEntry,
+) -> HovalModbusCoordinator | None:
+    """The entry's coordinator, None while the entry isn't loaded."""
+    return getattr(entry, "runtime_data", None)
 
 
 def _circuit_numbers(circuits: list[HeatingCircuit]) -> str:

@@ -34,7 +34,7 @@ from .const import (
     RegisterDef,
     SMART_GRID_OFFSET_DHW_REGISTER,
 )
-from .coordinator import HovalModbusCoordinator
+from .coordinator import HovalConfigEntry, HovalModbusCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,10 +71,10 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HovalConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: HovalModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     if dhw_present(entry.options):
         coordinator.add_entities(async_add_entities, [HovalWaterHeater(coordinator, entry)])
 

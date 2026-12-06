@@ -23,7 +23,7 @@ from .const import (
     SMART_GRID_TRIGGER_REGISTER,
 )
 from .constant_control import ConstantFlowControl
-from .coordinator import HovalModbusCoordinator
+from .coordinator import HovalConfigEntry, HovalModbusCoordinator
 
 ATTR_CHANGE_PENDING = "change_pending"
 
@@ -35,10 +35,10 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HovalConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: HovalModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     coordinator.add_entities(
         async_add_entities,
         [

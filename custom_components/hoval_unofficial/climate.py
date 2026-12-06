@@ -59,7 +59,7 @@ from .const import (
     current_temp_source_key,
     weather_cooling_possible,
 )
-from .coordinator import HovalModbusCoordinator
+from .coordinator import HovalConfigEntry, HovalModbusCoordinator
 from .room_temp import has_room_sensor, parse_room_temperature
 
 _LOGGER = logging.getLogger(__name__)
@@ -106,10 +106,10 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HovalConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: HovalModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     # A circuit on constant control has none of the modes and room setpoints
     # of a climate entity; it gets its own entities instead, if turned on
     # (see constant_control.py).

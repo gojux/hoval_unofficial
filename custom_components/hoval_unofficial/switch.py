@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import DOMAIN
-from .coordinator import HovalModbusCoordinator
+from .coordinator import HovalConfigEntry
 from .raise_control import FlowSetpointRaiseControl
 
 
@@ -23,10 +23,10 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HovalConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: HovalModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     if coordinator.flow_setpoint_raise is not None:
         coordinator.add_entities(
             async_add_entities,

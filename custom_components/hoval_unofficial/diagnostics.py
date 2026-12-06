@@ -4,14 +4,13 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
 from modbus_connection import ModbusError
 
 from .const import DOMAIN, CONF_DEVICE_ID
-from .coordinator import HovalModbusCoordinator, read_registers
+from .coordinator import HovalConfigEntry, read_registers
 
 REDACTED = "**REDACTED**"
 TO_REDACT = {"host", "name", "title"}
@@ -50,10 +49,10 @@ def _redact_entity_ids(options: dict[str, Any]) -> dict[str, Any]:
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry
+    hass: HomeAssistant, entry: HovalConfigEntry
 ) -> dict[str, Any]:
     integration = await async_get_integration(hass, DOMAIN)
-    coordinator: HovalModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     return {
         "integration_version": integration.version,

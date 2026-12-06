@@ -78,7 +78,7 @@ from .const import (
     current_temp_source_key,
     present_circuits,
 )
-from .coordinator import HovalModbusCoordinator
+from .coordinator import HovalConfigEntry, HovalModbusCoordinator
 from .raise_control import POLLED_KEYS, FlowSetpointRaiseControl
 from .room_temp import has_room_sensor
 
@@ -90,10 +90,10 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HovalConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: HovalModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     circuits = present_circuits(entry.options)
     # The sensors of circuits that aren't there.
     absent = {

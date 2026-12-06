@@ -276,6 +276,9 @@ def timeout_supported() -> bool:
     return hasattr(ModbusUnit, "require_timeout")
 
 
+type HovalConfigEntry = ConfigEntry[HovalModbusCoordinator]
+
+
 class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
     """Periodically reads all configured registers and provides them to the entities."""
 

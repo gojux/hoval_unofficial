@@ -81,7 +81,7 @@ from .const import (
     suggest_heat_pump_controller,
 )
 from .constant_control import ConstantFlowControl
-from .coordinator import HovalModbusCoordinator
+from .coordinator import HovalConfigEntry, HovalModbusCoordinator
 from .raise_control import (
     CoolingRaiseGuard,
     FlowSetpointRaiseControl,
@@ -127,7 +127,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> bool:
     """Sets up the integration from a config entry."""
     name = entry.data.get(CONF_NAME, entry.title)
     host = entry.data[CONF_HOST]
@@ -150,8 +150,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     await coordinator.async_config_entry_first_refresh()
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
 
     # Before the update listener is added, so storing these doesn't reload.
     circuit_options = await _async_detect_present(hass, coordinator, entry)
@@ -527,11 +526,11 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> bool:
     """Unloads the integration."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        coordinator: HovalModbusCoordinator = hass.data[DOMAIN].pop(entry.entry_id)
+        coordinator = entry.runtime_data
         for writer in coordinator.room_temp_writers.values():
             writer.async_stop()
         for constant in coordinator.constant_controls.values():

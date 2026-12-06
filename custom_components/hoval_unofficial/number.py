@@ -44,7 +44,7 @@ from .const import (
     flow_setpoint_raise_offered,
 )
 from .constant_control import ConstantFlowControl
-from .coordinator import HovalModbusCoordinator
+from .coordinator import HovalConfigEntry, HovalModbusCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,10 +61,10 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HovalConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: HovalModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     options = entry.options
     # Registers only offered under conditions, see below.
