@@ -14,9 +14,7 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     BUFFER_MODULE_SENSOR_REGISTERS,
@@ -44,7 +42,6 @@ from .const import (
     CONTROL_STRATEGY_UNKNOWN,
     CURRENT_TEMP_SOURCE_ENTITY_WRITE,
     DEFAULT_CURRENT_TEMP_SOURCE,
-    DOMAIN,
     HEATING_CIRCUIT_STATUS_MAP,
     HEATING_CIRCUIT_STATUS_OPTIONS,
     HEATING_CIRCUIT_STATUS_UNKNOWN,
@@ -79,6 +76,7 @@ from .const import (
     present_circuits,
 )
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
+from .entity import HovalEntity
 from .raise_control import POLLED_KEYS, FlowSetpointRaiseControl
 from .room_temp import has_room_sensor
 
@@ -200,10 +198,8 @@ async def async_setup_entry(
     coordinator.add_entities(async_add_entities, entities)
 
 
-class HovalSensor(CoordinatorEntity[HovalModbusCoordinator], SensorEntity):
+class HovalSensor(HovalEntity, SensorEntity):
     """A single Modbus value exposed as a HA sensor."""
-
-    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -213,7 +209,7 @@ class HovalSensor(CoordinatorEntity[HovalModbusCoordinator], SensorEntity):
         enabled: bool | None = None,
         translation: tuple[str, dict[str, str]] | None = None,
     ) -> None:
-        super().__init__(coordinator, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key])
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         # The register's key, or a translation key with placeholders.
@@ -230,19 +226,13 @@ class HovalSensor(CoordinatorEntity[HovalModbusCoordinator], SensorEntity):
         self._attr_entity_registry_enabled_default = (
             reg.enabled_default if enabled is None else enabled
         )
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     @property
     def native_value(self) -> float | None:
         return self.coordinator.data.get(self._reg.key)
 
 class HovalStatusSensor(
-    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+    HovalEntity, SensorEntity
 ):
     """Translates the heat pump's raw status code into a stable, localized text.
 
@@ -260,7 +250,6 @@ class HovalStatusSensor(
     heat pump's own status text in both languages.
     """
 
-    _attr_has_entity_name = True
     _attr_translation_key = "hp_status"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = HEAT_PUMP_STATUS_OPTIONS
@@ -268,15 +257,9 @@ class HovalStatusSensor(
     def __init__(
         self, coordinator: HovalModbusCoordinator, entry: ConfigEntry
     ) -> None:
-        super().__init__(coordinator, context=[HEAT_PUMP_STATUS_REGISTER.key])
+        super().__init__(coordinator, entry, context=[HEAT_PUMP_STATUS_REGISTER.key])
         self._options = entry.options
         self._attr_unique_id = f"{entry.entry_id}_heat_pump_status"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     @property
     def native_value(self) -> str | None:
@@ -295,13 +278,12 @@ class HovalStatusSensor(
 
 
 class HovalControllerErrorSensor(
-    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+    HovalEntity, SensorEntity
 ):
     """The controller's error code as a translated enum: "no error" for 255,
     the warning number (e.g. W11) for listed codes, and "unknown error" for
     codes that aren't documented. The raw code is exposed as an attribute."""
 
-    _attr_has_entity_name = True
     _attr_translation_key = CONTROLLER_ERROR_REGISTER.key
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = CONTROLLER_ERROR_OPTIONS
@@ -309,15 +291,9 @@ class HovalControllerErrorSensor(
     def __init__(
         self, coordinator: HovalModbusCoordinator, entry: ConfigEntry
     ) -> None:
-        super().__init__(coordinator, context=[CONTROLLER_ERROR_REGISTER.key])
+        super().__init__(coordinator, entry, context=[CONTROLLER_ERROR_REGISTER.key])
         self._attr_unique_id = f"{entry.entry_id}_{CONTROLLER_ERROR_REGISTER.key}"
         self._attr_entity_registry_enabled_default = CONTROLLER_ERROR_REGISTER.enabled_default
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     @property
     def native_value(self) -> str | None:
@@ -335,7 +311,7 @@ class HovalControllerErrorSensor(
 
 
 class HovalSmartGridStatusSensor(
-    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+    HovalEntity, SensorEntity
 ):
     """Smart Grid state reported by the controller, as a translated enum.
 
@@ -343,7 +319,6 @@ class HovalSmartGridStatusSensor(
     outside SMART_GRID_STATUS_MAP are reported as SMART_GRID_STATUS_UNKNOWN.
     """
 
-    _attr_has_entity_name = True
     _attr_translation_key = SMART_GRID_STATUS_REGISTER.key
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = SMART_GRID_STATUS_OPTIONS
@@ -351,15 +326,9 @@ class HovalSmartGridStatusSensor(
     def __init__(
         self, coordinator: HovalModbusCoordinator, entry: ConfigEntry
     ) -> None:
-        super().__init__(coordinator, context=[SMART_GRID_STATUS_REGISTER.key])
+        super().__init__(coordinator, entry, context=[SMART_GRID_STATUS_REGISTER.key])
         self._attr_unique_id = f"{entry.entry_id}_{SMART_GRID_STATUS_REGISTER.key}"
         self._attr_entity_registry_enabled_default = SMART_GRID_STATUS_REGISTER.enabled_default
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     @property
     def native_value(self) -> str | None:
@@ -370,13 +339,12 @@ class HovalSmartGridStatusSensor(
 
 
 class HovalSolarStatusSensor(
-    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+    HovalEntity, SensorEntity
 ):
     """The status of a solar collector's control, as a translated enum. Raw
     values outside SOLAR_STATUS_MAP are reported as SOLAR_STATUS_UNKNOWN; the
     raw value is always exposed as an attribute."""
 
-    _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = SOLAR_STATUS_OPTIONS
 
@@ -384,19 +352,13 @@ class HovalSolarStatusSensor(
         self, coordinator: HovalModbusCoordinator, entry: ConfigEntry, collector: int
     ) -> None:
         reg = SOLAR_STATUS_REGISTERS[collector]
-        super().__init__(coordinator, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key])
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         self._attr_translation_key, self._attr_translation_placeholders = (
             solar_translation(
                 entry.options, SOLAR_COLLECTOR, collector, SOLAR_STATUS_TRANSLATION_KEY
             )
-        )
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
         )
 
     @property
@@ -415,7 +377,7 @@ class HovalSolarStatusSensor(
 
 
 class HovalControlStrategySensor(
-    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+    HovalEntity, SensorEntity
 ):
     """A heating circuit's control strategy, as a translated diagnostic enum.
 
@@ -423,7 +385,6 @@ class HovalControlStrategySensor(
     reported as CONTROL_STRATEGY_UNKNOWN.
     """
 
-    _attr_has_entity_name = True
     _attr_translation_key = "control_strategy"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = CONTROL_STRATEGY_OPTIONS
@@ -436,7 +397,7 @@ class HovalControlStrategySensor(
         heating_circuit: HeatingCircuit,
     ) -> None:
         reg = heating_circuit.control_strategy_reg
-        super().__init__(coordinator, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key])
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         # "heating_circuit_1" -> "1", used in the translated entity name.
@@ -444,12 +405,6 @@ class HovalControlStrategySensor(
             "circuit": heating_circuit.key.removeprefix("heating_circuit_")
         }
         self._attr_entity_registry_enabled_default = reg.enabled_default
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     @property
     def native_value(self) -> str | None:
@@ -460,7 +415,7 @@ class HovalControlStrategySensor(
 
 
 class HovalHeatingCircuitStatusSensor(
-    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+    HovalEntity, SensorEntity
 ):
     """A heating circuit's control status (e.g. normal heating, frost
     protection, Smart Grid preferred operation), as a translated diagnostic
@@ -468,7 +423,6 @@ class HovalHeatingCircuitStatusSensor(
     are reported as HEATING_CIRCUIT_STATUS_UNKNOWN; the raw value is always
     exposed as an attribute."""
 
-    _attr_has_entity_name = True
     _attr_translation_key = "heating_circuit_status"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = HEATING_CIRCUIT_STATUS_OPTIONS
@@ -481,19 +435,13 @@ class HovalHeatingCircuitStatusSensor(
         heating_circuit: HeatingCircuit,
     ) -> None:
         reg = heating_circuit.status_reg
-        super().__init__(coordinator, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key])
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         self._attr_translation_placeholders = {
             "circuit": heating_circuit.key.removeprefix("heating_circuit_")
         }
         self._attr_entity_registry_enabled_default = reg.enabled_default
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     @property
     def native_value(self) -> str | None:
@@ -513,13 +461,12 @@ class HovalHeatingCircuitStatusSensor(
 
 
 class _HovalCircuitTemperatureSensor(
-    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+    HovalEntity, SensorEntity
 ):
     """A temperature the climate entity of a heating circuit shows as an
     attribute, as a sensor of its own: with long-term statistics and usable
     as the source of helpers. Disabled by default."""
 
-    _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -533,18 +480,12 @@ class _HovalCircuitTemperatureSensor(
         heating_circuit: HeatingCircuit,
         reg: RegisterDef,
     ) -> None:
-        super().__init__(coordinator, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key])
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         self._attr_translation_placeholders = {
             "circuit": heating_circuit.key.removeprefix("heating_circuit_")
         }
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     @property
     def native_value(self) -> float | None:
@@ -603,14 +544,13 @@ class HovalRoomSetpointSensor(_HovalCircuitTemperatureSensor):
 
 
 class HovalFlowSetpointRaiseSuggestionSensor(
-    CoordinatorEntity[HovalModbusCoordinator], SensorEntity
+    HovalEntity, SensorEntity
 ):
     """The flow setpoint raise of heating circuit 1 the integration would
     choose (see flow_setpoint_raise.py), worked out by
     FlowSetpointRaiseControl on every poll. Written to the controller only
     while the automatic adjustment is on."""
 
-    _attr_has_entity_name = True
     _attr_translation_key = "flow_setpoint_raise_suggestion_hc1"
     _attr_native_unit_of_measurement = "K"
     _attr_state_class = "measurement"
@@ -623,15 +563,9 @@ class HovalFlowSetpointRaiseSuggestionSensor(
         entry: ConfigEntry,
         control: FlowSetpointRaiseControl,
     ) -> None:
-        super().__init__(coordinator, context=list(POLLED_KEYS))
+        super().__init__(coordinator, entry, context=list(POLLED_KEYS))
         self._control = control
         self._attr_unique_id = f"{entry.entry_id}_flow_setpoint_raise_suggestion_hc1"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     @property
     def native_value(self) -> float | None:
@@ -646,27 +580,20 @@ class HovalFlowSetpointRaiseSuggestionSensor(
         return {"mode": suggestion.mode, **suggestion.attributes}
 
 
-class _HovalStatusCounter(CoordinatorEntity[HovalModbusCoordinator], RestoreSensor):
+class _HovalStatusCounter(HovalEntity, RestoreSensor):
     """A value the integration counts from the heat pump status on every
     poll, as no register holds it. Kept across restarts; only counts while
     Home Assistant runs."""
 
-    _attr_has_entity_name = True
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
 
     def __init__(
         self, coordinator: HovalModbusCoordinator, entry: ConfigEntry, key: str
     ) -> None:
-        super().__init__(coordinator, context=[HEAT_PUMP_STATUS_REGISTER.key])
+        super().__init__(coordinator, entry, context=[HEAT_PUMP_STATUS_REGISTER.key])
         self._options = entry.options
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_translation_key = key
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

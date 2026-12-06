@@ -15,9 +15,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity, UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -45,6 +44,7 @@ from .const import (
 )
 from .constant_control import ConstantFlowControl
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
+from .entity import HovalEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,7 +128,7 @@ async def async_setup_entry(
     coordinator.add_entities(async_add_entities, entities)
 
 
-class HovalNumber(CoordinatorEntity[HovalModbusCoordinator], NumberEntity):
+class HovalNumber(HovalEntity, NumberEntity):
     """A writable Modbus value (e.g. a setpoint), exposed as a HA number entity.
 
     A value written from Home Assistant is shown right away, before the
@@ -137,7 +137,6 @@ class HovalNumber(CoordinatorEntity[HovalModbusCoordinator], NumberEntity):
     CHANGE_CONFIRMATION_TIMEOUT, the value it reports is shown again.
     """
 
-    _attr_has_entity_name = True
     # An input box instead of a slider: offsets need exact values, and every
     # slider release would write to the controller right away.
     _attr_mode = NumberMode.BOX
@@ -152,7 +151,7 @@ class HovalNumber(CoordinatorEntity[HovalModbusCoordinator], NumberEntity):
         translation: tuple[str, dict[str, str]] | None = None,
         raise_circuit: HeatingCircuit | None = None,
     ) -> None:
-        super().__init__(coordinator, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key])
         self._reg = reg
         # The circuit of a flow setpoint raise, held while it cools (see
         # CoolingRaiseGuard).
@@ -176,12 +175,6 @@ class HovalNumber(CoordinatorEntity[HovalModbusCoordinator], NumberEntity):
         self._attr_native_step = 1 if reg.step is None else reg.step
         self._attr_entity_registry_enabled_default = (
             reg.enabled_default if enabled is None else enabled
-        )
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
         )
 
     @property
@@ -253,7 +246,7 @@ class HovalNumber(CoordinatorEntity[HovalModbusCoordinator], NumberEntity):
 
 
 class HovalCoolingFlowSetpointNumber(
-    CoordinatorEntity[HovalModbusCoordinator], RestoreNumber
+    HovalEntity, RestoreNumber
 ):
     """The flow temperature a heating circuit cools with.
 
@@ -263,7 +256,6 @@ class HovalCoolingFlowSetpointNumber(
     already cools.
     """
 
-    _attr_has_entity_name = True
     _attr_translation_key = "cooling_flow_setpoint"
     _attr_device_class = NumberDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
@@ -276,7 +268,7 @@ class HovalCoolingFlowSetpointNumber(
         heating_circuit: HeatingCircuit,
     ) -> None:
         reg = heating_circuit.cooling_flow_setpoint_reg
-        super().__init__(coordinator, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key])
         self._hc = heating_circuit
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
@@ -287,12 +279,6 @@ class HovalCoolingFlowSetpointNumber(
             cooling_flow_range(heating_circuit, entry.options)
         )
         self._attr_native_value = self._clamp(COOLING_FLOW_DEFAULT)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
     def _clamp(self, value: float) -> float:
         return min(max(value, self._attr_native_min_value), self._attr_native_max_value)
@@ -330,7 +316,7 @@ class HovalCoolingFlowSetpointNumber(
 
 
 class HovalConstantFlowNumber(
-    CoordinatorEntity[HovalModbusCoordinator], RestoreNumber
+    HovalEntity, RestoreNumber
 ):
     """A flow setpoint of a heating circuit on constant control, for heating
     or for cooling.
@@ -340,7 +326,6 @@ class HovalConstantFlowNumber(
     changed on the controller while its mode is active is taken over.
     """
 
-    _attr_has_entity_name = True
     _attr_device_class = NumberDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     _attr_native_step = 0.5
@@ -353,7 +338,7 @@ class HovalConstantFlowNumber(
         control: ConstantFlowControl,
         cooling: bool,
     ) -> None:
-        super().__init__(coordinator, context=control.keys)
+        super().__init__(coordinator, entry, context=control.keys)
         self._control = control
         self._cooling = cooling
         name = "constant_cooling_flow" if cooling else "constant_heating_flow"
@@ -364,12 +349,6 @@ class HovalConstantFlowNumber(
         }
         self._attr_native_min_value, self._attr_native_max_value = (
             control.cooling_range if cooling else control.heating_range
-        )
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
         )
 
     async def async_added_to_hass(self) -> None:

@@ -25,11 +25,10 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.helpers.update_coordinator import CoordinatorEntity, UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -60,6 +59,7 @@ from .const import (
     weather_cooling_possible,
 )
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
+from .entity import HovalEntity
 from .room_temp import has_room_sensor, parse_room_temperature
 
 _LOGGER = logging.getLogger(__name__)
@@ -122,7 +122,7 @@ async def async_setup_entry(
 
 
 class HovalRoomClimate(
-    CoordinatorEntity[HovalModbusCoordinator], RestoreEntity, ClimateEntity
+    HovalEntity, RestoreEntity, ClimateEntity
 ):
     """Climate entity representing a room heating circuit (HC1/HC2/HC3).
 
@@ -143,7 +143,6 @@ class HovalRoomClimate(
     needed.
     """
 
-    _attr_has_entity_name = True
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE
@@ -217,16 +216,10 @@ class HovalRoomClimate(
             )
         self._cooling_flow_range = cooling_flow_range(heating_circuit, entry.options)
 
-        super().__init__(coordinator, context=context)
+        super().__init__(coordinator, entry, context=context)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_{heating_circuit.key}"
         self._attr_translation_key = heating_circuit.key
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
         # Only used for the entity-based sources: mirrors the source
         # entity's state, kept up to date via async_track_state_change_event

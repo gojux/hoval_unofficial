@@ -15,9 +15,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity, UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -35,6 +34,7 @@ from .const import (
     SMART_GRID_OFFSET_DHW_REGISTER,
 )
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
+from .entity import HovalEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -80,7 +80,7 @@ async def async_setup_entry(
 
 
 class HovalWaterHeater(
-    CoordinatorEntity[HovalModbusCoordinator], WaterHeaterEntity
+    HovalEntity, WaterHeaterEntity
 ):
     """Water heater entity representing the domestic hot water control.
 
@@ -100,7 +100,6 @@ class HovalWaterHeater(
     programs (week 1/2) have no directly settable temperature.
     """
 
-    _attr_has_entity_name = True
     _attr_translation_key = "dhw"
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_supported_features = (
@@ -114,6 +113,7 @@ class HovalWaterHeater(
     ) -> None:
         super().__init__(
             coordinator,
+            entry,
             context=[
                 DHW_CURRENT_TEMP_REGISTER.key,
                 DHW_ACTUAL_TARGET_TEMP_REGISTER.key,
@@ -128,12 +128,6 @@ class HovalWaterHeater(
         )
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_dhw_water_heater"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
 
         # Optimistic-update state -- same mechanism as
         # HovalRoomClimate._pending_mode_value in climate.py: the raw mode

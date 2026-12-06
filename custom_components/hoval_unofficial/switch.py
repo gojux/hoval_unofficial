@@ -7,12 +7,11 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_ON, EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN
 from .coordinator import HovalConfigEntry
+from .entity import installation_device_info
 from .raise_control import FlowSetpointRaiseControl
 
 
@@ -47,12 +46,7 @@ class HovalFlowSetpointRaiseAutoSwitch(SwitchEntity, RestoreEntity):
     def __init__(self, entry: ConfigEntry, control: FlowSetpointRaiseControl) -> None:
         self._control = control
         self._attr_unique_id = f"{entry.entry_id}_flow_setpoint_raise_auto_hc1"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="Hoval (Modbus)",
-            model="Heat Pump Controller",
-        )
+        self._attr_device_info = installation_device_info(entry)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
