@@ -1,0 +1,21 @@
+name: Unit tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the test image
+        run: docker build -t hoval-unit tests/unit
+
+      - name: Run the unit tests
+        run: docker run --rm -v "$PWD":/repo:ro hoval-unit

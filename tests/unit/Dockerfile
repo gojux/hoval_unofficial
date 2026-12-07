@@ -9,6 +9,8 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 # The repository is mounted read-only, so nothing is written into it.
 ENV PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE=/tmp/.coverage
 WORKDIR /repo
+# Coverage by path: by module name it imports the integration before the
+# tests start, and the tests' Modbus mock then no longer takes effect.
 CMD ["python", "-m", "pytest", "-p", "no:cacheprovider", \
-     "--cov=custom_components.hoval_unofficial.config_flow", \
+     "--cov=custom_components/hoval_unofficial", \
      "--cov-report=term-missing"]
