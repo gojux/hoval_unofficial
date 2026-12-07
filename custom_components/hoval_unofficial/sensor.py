@@ -246,7 +246,7 @@ class HovalStatusSensor(
 
     The entity's state is a stable, machine-readable key (e.g. "heating_mode"),
     not display text -- the actual English/German label is resolved by Home
-    Assistant via `_attr_translation_key` from strings.json /
+    Assistant via `_attr_translation_key` from translations/en.json /
     translations/de.json (entity.sensor.hp_status.state.*), matching the
     heat pump's own status text in both languages.
     """

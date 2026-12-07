@@ -557,7 +557,7 @@ HVAC_TO_CLIMATE_MODE: dict[str, int] = {
 # Preset modes, only meaningful/selectable while hvac_mode == AUTO. PRESET_ECO
 # is HA's own built-in preset constant (gets a translated label + icon for
 # free); "week1"/"week2" are specific to this controller and need their own
-# translation (see strings.json / translations/de.json / icons.json).
+# translation (see translations/en.json / translations/de.json / icons.json).
 CLIMATE_PRESET_WEEK1 = "week1"
 CLIMATE_PRESET_WEEK2 = "week2"
 
@@ -1883,7 +1883,7 @@ def suggest_heat_pump_controller(
 # Raw status code -> stable, machine-readable key (English, snake_case), per
 # controller. A code with the same meaning has the same key on both, so
 # automations and the system diagram card work with either. The displayed
-# text lives in strings.json / translations/de.json.
+# text lives in translations/en.json / translations/de.json.
 HEAT_PUMP_STATUS_MAP: dict[int, str] = {
     0: "switched_off",
     1: "heating_mode",

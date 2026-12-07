@@ -173,7 +173,7 @@ integration. For installation and usage as an end user, see
   `HovalStatusSensor`'s status code translation)
 - `water_heater.py` – domestic hot water (DHW) control as a `water_heater`
   entity, with custom operation modes (`off` / `constant` / `week 1` /
-  `week 2` / `eco`) translated via `strings.json`/`translations/de.json`
+  `week 2` / `eco`) translated via `translations/en.json`/`translations/de.json`
 - `climate.py` – up to 3 room heating circuits (HC1/HC2/HC3) as `climate`
   entities. HC1 is enabled by default; HC2/HC3 start disabled
   (`enabled_default=False` on `HeatingCircuit`) since not everyone has
@@ -240,7 +240,7 @@ always uses `_attr_name` and never resolves the translation -- checking
 `Entity._name_internal()`. So don't set `_attr_name` as a "just in case"
 fallback alongside `translation_key`; if you want a name to be
 translatable, `_attr_translation_key` plus the matching
-`entity.<domain>.<key>.name` entry in `strings.json`/`translations/de.json`
+`entity.<domain>.<key>.name` entry in `translations/en.json`/`translations/de.json`
 must be the *only* source of the name.
 
 ## Cooling (per heating circuit)
@@ -651,13 +651,13 @@ RegisterDef(
 
 Entity names are resolved via `_attr_translation_key` in `sensor.py` /
 `water_heater.py` / `climate.py`, using `entity.<domain>.<key>.name` in
-`strings.json` (English) and `translations/de.json` (German) — after
-adding a register, also add the matching name (and, for `water_heater`/
-`climate` state values, `state`/`state_attributes` entries) to both
-files and to `translations/en.json` (kept in sync with `strings.json`).
+`translations/en.json` (English) and `translations/de.json` (German) —
+after adding a register, also add the matching name (and, for
+`water_heater`/`climate` state values, `state`/`state_attributes` entries)
+to both files.
 
 **Custom translation caching note (custom integrations only):** if you
-change `strings.json`/`translations/*.json` and the UI still shows the old
+change `translations/*.json` and the UI still shows the old
 (or English) text after a simple integration reload, do a **full Home
 Assistant restart** (Settings → System → Restart) and a hard browser
 refresh (Ctrl/Cmd+Shift+R). Custom-integration translation catalogs are
