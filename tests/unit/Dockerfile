@@ -10,7 +10,8 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 ENV PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE=/tmp/.coverage
 WORKDIR /repo
 # Coverage by path: by module name it imports the integration before the
-# tests start, and the tests' Modbus mock then no longer takes effect.
-CMD ["python", "-m", "pytest", "-p", "no:cacheprovider", \
-     "--cov=custom_components/hoval_unofficial", \
-     "--cov-report=term-missing"]
+# tests start, and the tests' Modbus mock then no longer takes effect. The
+# config flow has to stay fully covered.
+CMD ["sh", "-c", "python -m pytest -p no:cacheprovider \
+     --cov=custom_components/hoval_unofficial --cov-report=term-missing \
+     && python -m coverage report --include='*/config_flow.py' --fail-under=100"]

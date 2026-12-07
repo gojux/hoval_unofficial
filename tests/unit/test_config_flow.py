@@ -5,7 +5,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from conftest import MockController
+from conftest import MockController, set_register
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import (
     CONF_HOST,
@@ -30,7 +30,6 @@ from custom_components.hoval_unofficial.const import (
     HEAT_PUMP_CONTROLLER_WFA,
     SENSOR_REGISTERS,
 )
-from custom_components.hoval_unofficial.coordinator import encode_value
 
 USER_INPUT = {
     CONF_NAME: "Heat Pump",
@@ -45,11 +44,6 @@ _SENSORS = {reg.key: reg for reg in SENSOR_REGISTERS}
 OPERATING_HOURS = _SENSORS["operating_hours_heat_generator"]
 HEAT_QUANTITY = _SENSORS["heat_quantity_heat_generator"]
 ELECTRICAL_ENERGY = _SENSORS["total_electrical_energy_heat_generator"]
-
-
-def set_register(unit: MockModbusUnit, reg: Any, value: float) -> None:
-    """Stores a value the way the controller holds it."""
-    unit.holding[reg.address] = encode_value(value / reg.scale, reg.data_type)
 
 
 def suggested_controller(result: dict[str, Any]) -> str:
