@@ -212,7 +212,7 @@ follows the installation.
   reports the status codes of the heat pump's controller (WFA200) that the
   guideline lists for 18723, e.g. 8 = defrost, 51 = condenser pump lead
   time. With the ECR461 controller (older Thermalia and Belaria models,
-  see the README's setup) the codes have other
+  see the README) the codes have other
   meanings (list from Hoval, e.g. 1 = frost protection, 10 = heating with
   the heat pump); the integration picks the list by the option "Heat pump
   controller". The ECR461 has no energy meters, so 1505, 18731, 18733,

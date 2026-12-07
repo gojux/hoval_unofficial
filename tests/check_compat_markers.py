@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MARKER = re.compile(r"HA-COMPAT\((\d{4})\.(\d{1,2})\)")
-SEARCHED = ["custom_components", "tests", "README.md", "DEVELOPER.md"]
+SEARCHED = ["custom_components", "tests", "docs", "README.md", "DEVELOPER.md"]
 SUFFIXES = {".py", ".md", ".json", ".yml", ".yaml"}
 
 

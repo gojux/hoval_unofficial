@@ -3,7 +3,7 @@
 This document covers architecture, implementation details, and
 non-obvious Home Assistant behavior encountered while building this
 integration. For installation and usage as an end user, see
-[README.md](README.md).
+[README.md](README.md) and the pages under [docs/guide/](docs/guide/).
 
 ## Dependencies and architecture notes
 
@@ -310,7 +310,7 @@ next start.
 ## Heat pump controller (WFA200 / ECR461)
 
 Option `heat_pump_controller` (`heat_pump_controller()`, default `wfa` =
-WFA200; the models of each are listed in the README's setup). The
+WFA200; the models of each are listed in the README). The
 codes in 1539 depend on it: `HEAT_PUMP_STATUS_MAPS` holds one map per
 controller, with the same key for the same meaning, so the status sensor,
 the system diagram card (`MODE_BY_STATUS`; a key ending in `_fault` shows
