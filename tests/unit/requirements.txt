@@ -1,0 +1,9 @@
+# Home Assistant's test helpers for custom integrations; pins the Home
+# Assistant version the unit tests run against.
+pytest-homeassistant-custom-component==0.13.375
+# What Home Assistant's Modbus integration needs, as that version pins it.
+pymodbus==3.13.1
+modbus-connection[tmodbus]==4.12.4
+tmodbus==0.6.2
+# The integration depends on the frontend, which doesn't set up without it.
+home-assistant-frontend==20260930.5
