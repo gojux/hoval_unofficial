@@ -58,6 +58,9 @@ class RegisterDef:
     enabled_default: bool = True
     # Listed under "Diagnostic" on the device page.
     diagnostic: bool = False
+    # A temperature a sensor measures. It doesn't jump to exactly 0, so
+    # such a reading is held back (see ZERO_JUMP_KELVIN in coordinator.py).
+    measured_temp: bool = False
 
     @property
     def register_count(self) -> int:
@@ -92,6 +95,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         scale=0.1,
         unit="°C",
         device_class="temperature",
+        measured_temp=True,
     ),
     RegisterDef(
         key="heat_generator_actual_temp",
@@ -102,6 +106,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         precision=1,
         unit="°C",
         device_class="temperature",
+        measured_temp=True,
     ),
     RegisterDef(
         key="heat_generator_target_temp",
@@ -121,6 +126,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         precision=1,
         unit="°C",
         device_class="temperature",
+        measured_temp=True,
     ),
     # Only polled with a buffer sensor (CONF_BUFFER_SENSOR): without one, some
     # controllers don't answer for it, so the first refresh doesn't read it;
@@ -133,6 +139,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         scale=0.1,
         unit="°C",
         device_class="temperature",
+        measured_temp=True,
         enabled_default=False,
     ),
 
@@ -224,6 +231,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
         scale=0.1,
         unit="°C",
         device_class="temperature",
+        measured_temp=True,
     ),
     RegisterDef(
         key="supply_target_temp_hc1",
@@ -259,6 +267,7 @@ SENSOR_REGISTERS: list[RegisterDef] = [
                 scale=0.1,
                 unit="°C",
                 device_class="temperature",
+                measured_temp=True,
             ),
             RegisterDef(
                 key=f"supply_target_temp_hc{circuit}",
@@ -415,6 +424,7 @@ DHW_CURRENT_TEMP_REGISTER = RegisterDef(
     scale=0.1,
     unit="°C",
     device_class="temperature",
+    measured_temp=True,
 )
 
 DHW_NORMAL_TARGET_TEMP_REGISTER = RegisterDef(
@@ -478,6 +488,7 @@ DHW_BOTTOM_TEMP_REGISTER = RegisterDef(
     scale=0.1,
     unit="°C",
     device_class="temperature",
+    measured_temp=True,
     enabled_default=False,
 )
 
@@ -1332,7 +1343,9 @@ def constant_heating_range(
 # compensated, with or without room influence.
 FLOW_SETPOINT_RAISE_STRATEGIES: tuple[int, ...] = (0, 1)
 
-def _buffer_module_register(key: str, name: str, address: int) -> RegisterDef:
+def _buffer_module_register(
+    key: str, name: str, address: int, measured_temp: bool = True
+) -> RegisterDef:
     # Not enabled by default, so the first refresh doesn't read them on
     # installations without a module.
     return RegisterDef(
@@ -1343,6 +1356,7 @@ def _buffer_module_register(key: str, name: str, address: int) -> RegisterDef:
         unit="°C",
         device_class="temperature",
         enabled_default=False,
+        measured_temp=measured_temp,
     )
 
 
@@ -1382,6 +1396,7 @@ BUFFER_MODULE_SENSOR_REGISTERS: dict[int, tuple[tuple[RegisterDef, str], ...]] =
                 f"buffer_module_setpoint_{unit_id}",
                 f"Buffer module {unit_id} setpoint",
                 top.address - 1,
+                measured_temp=False,
             ),
             "buffer_setpoint",
         ),
@@ -1489,6 +1504,8 @@ def _solar_temp_sensor(
             unit="°C",
             device_class="temperature",
             enabled_default=False,
+            # The setpoints have no range.
+            measured_temp=plausible_range is not None,
         ),
         translation_key,
         part,

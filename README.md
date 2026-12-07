@@ -808,6 +808,9 @@ with the next poll.
   and Home Assistant's statistics would otherwise count the whole counter
   as that day's consumption. A counter that stays lower, e.g. after the
   controller was replaced, is taken over after that time.
+- A measured temperature that jumps to exactly 0 from more than 5 K away
+  has no value for up to 10 minutes, for the same reason. If it still
+  reads 0 after that, the 0 is shown.
 - A room temperature sent to the controller is written when it changes,
   and at least every 10 minutes.
 

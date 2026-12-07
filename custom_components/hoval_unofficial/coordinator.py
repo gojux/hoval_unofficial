@@ -93,6 +93,13 @@ UNREADABLE_RETRY_SECONDS = 600
 # its last value.
 COUNTER_DECREASE_HOLD_SECONDS = 600
 
+# The restarting controller answers with 0 for measured temperatures as
+# well. A measured temperature (RegisterDef.measured_temp) that reads exactly
+# 0 after a value further away than ZERO_JUMP_KELVIN has no value until it
+# has read 0 for ZERO_JUMP_HOLD_SECONDS, e.g. because its sensor was removed.
+ZERO_JUMP_KELVIN = 5.0
+ZERO_JUMP_HOLD_SECONDS = 600
+
 # Read after a request that wasn't answered, to tell whether the controller
 # still answers at all: outdoor temperature and heat generator status, which
 # every controller has. An answer to either counts, an error code as well.
@@ -352,6 +359,10 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
         # COUNTER_DECREASE_HOLD_SECONDS).
         self._counter_values: dict[str, float] = {}
         self._counter_lower_since: dict[str, float] = {}
+        # Key of each measured temperature -> its last value passed on, and
+        # -> time.monotonic() since it jumped to 0 (see ZERO_JUMP_KELVIN).
+        self._temp_values: dict[str, float] = {}
+        self._temp_zero_since: dict[str, float] = {}
 
     def add_entities(
         self, async_add_entities: AddEntitiesCallback, entities: Iterable[Entity]
@@ -507,7 +518,30 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
         value = decode_value(registers, reg.data_type) * reg.scale
         if reg.state_class == "total_increasing":
             value = self._counter_value(reg, value)
+        elif reg.measured_temp and self._jumped_to_zero(reg, value):
+            return
         data[reg.key] = value
+
+    def _jumped_to_zero(self, reg: RegisterDef, value: float) -> bool:
+        """Whether a measured temperature reading `value` is to be left
+        without a value: 0 after a value further away than ZERO_JUMP_KELVIN,
+        for less than ZERO_JUMP_HOLD_SECONDS."""
+        last = self._temp_values.get(reg.key)
+        if value == 0 and last is not None and abs(last) > ZERO_JUMP_KELVIN:
+            now = time.monotonic()
+            since = self._temp_zero_since.setdefault(reg.key, now)
+            if now - since < ZERO_JUMP_HOLD_SECONDS:
+                if since == now:
+                    _LOGGER.debug(
+                        "%s (address %s) reads 0 after %s; leaving it without a value",
+                        reg.key,
+                        reg.address,
+                        last,
+                    )
+                return True
+        self._temp_zero_since.pop(reg.key, None)
+        self._temp_values[reg.key] = value
+        return False
 
     def _counter_value(self, reg: RegisterDef, value: float) -> float:
         """The value to pass on for an increasing counter that reads
