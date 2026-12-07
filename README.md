@@ -802,7 +802,9 @@ with the next poll.
   unavailable until a later poll succeeds.
 - A register the controller doesn't have, or answers with an error for, is
   left out of the polls and tried again every 10 minutes. Its entity has
-  no value meanwhile; the others aren't affected.
+  no value meanwhile; the others aren't affected. A register that was
+  read before is tried again every minute for the first 10 minutes, as a
+  restarting controller answers with an error for a short while.
 - A counter that reads lower than before keeps its last value for
   10 minutes. A restarting controller answers with 0 for a short while,
   and Home Assistant's statistics would otherwise count the whole counter

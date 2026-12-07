@@ -84,6 +84,10 @@ RETRY_DELAY = 1.0  # seconds
 # block reads and tried again on its own, with a single attempt, at most this
 # often.
 UNREADABLE_RETRY_SECONDS = 600
+# A register that was read before is tried again this often for the first
+# UNREADABLE_RETRY_SECONDS: a restarting controller answers with an error
+# code for some of its registers for a minute or two.
+READ_BEFORE_RETRY_SECONDS = 60
 
 # A counter that only ever increases (state class total_increasing) is taken
 # as reset by Home Assistant's statistics once it reads lower, and its whole
@@ -354,6 +358,10 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
         # Key of each register the controller answered with an error code
         # for -> time.monotonic() of the last attempt to read it.
         self._unreadable: dict[str, float] = {}
+        # -> time.monotonic() since it is unreadable.
+        self._unreadable_since: dict[str, float] = {}
+        # Keys of the registers read at least once since the start.
+        self._read_before: set[str] = set()
         # Key of each increasing counter -> its last value passed on, and
         # -> time.monotonic() since it reads lower than that (see
         # COUNTER_DECREASE_HOLD_SECONDS).
@@ -405,7 +413,7 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
             reg
             for reg in registers_to_poll
             if reg.key in self._unreadable
-            and now - self._unreadable[reg.key] >= UNREADABLE_RETRY_SECONDS
+            and now - self._unreadable[reg.key] >= self._retry_seconds(reg, now)
         ]
 
         try:
@@ -476,6 +484,7 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
             await self._async_raise_unless_answering(err)
             self._mark_unreadable(reg, err)
             return
+        self._unreadable_since.pop(reg.key, None)
         if self._unreadable.pop(reg.key, None) is not None:
             _LOGGER.info("%s (address %s) is readable again", reg.key, reg.address)
         self._store_value(data, reg, registers)
@@ -497,24 +506,37 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
         _LOGGER.debug("The controller doesn't answer any request")
         raise err from None
 
+    def _retry_seconds(self, reg: RegisterDef, now: float) -> float:
+        """How long to wait before an unreadable register is tried again."""
+        if (
+            reg.key in self._read_before
+            and now - self._unreadable_since.get(reg.key, now)
+            < UNREADABLE_RETRY_SECONDS
+        ):
+            return READ_BEFORE_RETRY_SECONDS
+        return UNREADABLE_RETRY_SECONDS
+
     def _mark_unreadable(self, reg: RegisterDef, err: ModbusError) -> None:
         """Leaves a register out of the block reads (see
         UNREADABLE_RETRY_SECONDS)."""
+        now = time.monotonic()
+        self._unreadable_since.setdefault(reg.key, now)
         if reg.key not in self._unreadable:
             _LOGGER.warning(
                 "Error reading %s (address %s): %s; trying again every %s s",
                 reg.key,
                 reg.address,
                 err,
-                UNREADABLE_RETRY_SECONDS,
+                self._retry_seconds(reg, now),
             )
         else:
             _LOGGER.debug("%s still unreadable: %s", reg.key, err)
-        self._unreadable[reg.key] = time.monotonic()
+        self._unreadable[reg.key] = now
 
     def _store_value(
         self, data: dict[str, float], reg: RegisterDef, registers: list[int]
     ) -> None:
+        self._read_before.add(reg.key)
         value = decode_value(registers, reg.data_type) * reg.scale
         if reg.state_class == "total_increasing":
             value = self._counter_value(reg, value)

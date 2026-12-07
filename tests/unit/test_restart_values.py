@@ -1,5 +1,6 @@
-"""Tests of the values a restarting controller reads 0 for: counters that
-only ever increase and measured temperatures."""
+"""Tests of what a restarting controller answers: counters that only ever
+increase and measured temperatures reading 0, and error codes for registers
+it has."""
 from __future__ import annotations
 
 from unittest.mock import patch
@@ -7,6 +8,7 @@ from unittest.mock import patch
 from conftest import mock_entry, set_register, setup_entry
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
+from modbus_connection import ModbusExceptionError
 from modbus_connection.mock import MockModbusUnit
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -20,6 +22,7 @@ HEAT_GENERATOR_TARGET = next(
     reg for reg in SENSOR_REGISTERS if reg.key == "heat_generator_target_temp"
 )
 ZERO_HOLD_SECONDS = "custom_components.hoval_unofficial.coordinator.ZERO_JUMP_HOLD_SECONDS"
+RETRY_SECONDS = "custom_components.hoval_unofficial.coordinator.READ_BEFORE_RETRY_SECONDS"
 ELECTRICAL_ENERGY = next(
     reg
     for reg in SENSOR_REGISTERS
@@ -165,3 +168,37 @@ async def test_temperature_reaching_zero_is_passed_on(
         == "0.0"
     )
 
+
+async def test_register_read_before_is_tried_again_early(
+    hass: HomeAssistant, mock_modbus_unit: MockModbusUnit
+) -> None:
+    """A register answered with an error code after it was read is tried
+    again after the short time."""
+    set_register(mock_modbus_unit, OUTDOOR_TEMP, 7.7)
+    entry = await setup_entry(hass)
+
+    async def read_temp() -> str:
+        return await read_state(hass, entry, mock_modbus_unit, OUTDOOR_TEMP, 7.7)
+
+    mock_modbus_unit.fail_read(OUTDOOR_TEMP.address, ModbusExceptionError(2))
+    assert await read_temp() == "unknown"
+    mock_modbus_unit.fail_read(OUTDOOR_TEMP.address, None)
+    assert await read_temp() == "unknown"
+    with patch(RETRY_SECONDS, 0):
+        assert await read_temp() == "7.7"
+
+
+async def test_register_never_read_is_tried_again_late(
+    hass: HomeAssistant, mock_modbus_unit: MockModbusUnit
+) -> None:
+    """A register the controller never answered for waits the long time."""
+    set_register(mock_modbus_unit, OUTDOOR_TEMP, 7.7)
+    mock_modbus_unit.fail_read(OUTDOOR_TEMP.address, ModbusExceptionError(2))
+    entry = await setup_entry(hass)
+
+    mock_modbus_unit.fail_read(OUTDOOR_TEMP.address, None)
+    with patch(RETRY_SECONDS, 0):
+        assert (
+            await read_state(hass, entry, mock_modbus_unit, OUTDOOR_TEMP, 7.7)
+            == "unknown"
+        )
