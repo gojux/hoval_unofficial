@@ -116,14 +116,14 @@ async def async_setup_entry(
         return None
 
     entities: list[SensorEntity] = [
-        HovalSensor(coordinator, entry, reg, enabled=enabled(reg))
+        register_sensor(coordinator, entry, reg, enabled=enabled(reg))
         for reg in SENSOR_REGISTERS
         if reg.key not in absent
     ]
     # All sensors of a found module; a buffer sensor without a plausible
     # value is offered disabled, so it can still be enabled.
     entities.extend(
-        HovalSensor(
+        register_sensor(
             coordinator,
             entry,
             reg,
@@ -138,12 +138,12 @@ async def async_setup_entry(
     )
     if dhw_bottom_sensor(entry.options):
         entities.append(
-            HovalSensor(coordinator, entry, DHW_BOTTOM_TEMP_REGISTER, enabled=True)
+            register_sensor(coordinator, entry, DHW_BOTTOM_TEMP_REGISTER, enabled=True)
         )
     # The sensors of a found solar module; an optional temperature sensor
     # without a plausible value is offered disabled as well.
     entities.extend(
-        HovalSensor(
+        register_sensor(
             coordinator,
             entry,
             sensor.reg,
@@ -231,6 +231,35 @@ class HovalSensor(HovalEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         return self.coordinator.data.get(self._reg.key)
+
+
+class HovalCounterSensor(HovalSensor, RestoreSensor):
+    """A counter of the controller that only ever increases. Its last value
+    is handed to the coordinator after a restart, which holds back a lower
+    reading (see COUNTER_DECREASE_HOLD_SECONDS)."""
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if last is not None and isinstance(last.native_value, (int, float, Decimal)):
+            self.coordinator.restore_counter(self._reg, float(last.native_value))
+
+
+def register_sensor(
+    coordinator: HovalModbusCoordinator,
+    entry: ConfigEntry,
+    reg: RegisterDef,
+    enabled: bool | None = None,
+    translation: tuple[str, dict[str, str]] | None = None,
+) -> HovalSensor:
+    """The sensor for a register's value."""
+    sensor_class = (
+        HovalCounterSensor
+        if reg.state_class == SensorStateClass.TOTAL_INCREASING
+        else HovalSensor
+    )
+    return sensor_class(coordinator, entry, reg, enabled, translation)
+
 
 class HovalStatusSensor(
     HovalEntity, SensorEntity

@@ -803,6 +803,11 @@ with the next poll.
 - A register the controller doesn't have, or answers with an error for, is
   left out of the polls and tried again every 10 minutes. Its entity has
   no value meanwhile; the others aren't affected.
+- A counter that reads lower than before keeps its last value for
+  10 minutes. A restarting controller answers with 0 for a short while,
+  and Home Assistant's statistics would otherwise count the whole counter
+  as that day's consumption. A counter that stays lower, e.g. after the
+  controller was replaced, is taken over after that time.
 - A room temperature sent to the controller is written when it changes,
   and at least every 10 minutes.
 

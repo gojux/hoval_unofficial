@@ -85,6 +85,14 @@ RETRY_DELAY = 1.0  # seconds
 # often.
 UNREADABLE_RETRY_SECONDS = 600
 
+# A counter that only ever increases (state class total_increasing) is taken
+# as reset by Home Assistant's statistics once it reads lower, and its whole
+# value counts as new consumption when it is back. A controller that is
+# restarting answers with 0 for about a minute, so a lower reading only
+# counts once the counter has read lower for this long; until then it keeps
+# its last value.
+COUNTER_DECREASE_HOLD_SECONDS = 600
+
 # Read after a request that wasn't answered, to tell whether the controller
 # still answers at all: outdoor temperature and heat generator status, which
 # every controller has. An answer to either counts, an error code as well.
@@ -339,6 +347,11 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
         # Key of each register the controller answered with an error code
         # for -> time.monotonic() of the last attempt to read it.
         self._unreadable: dict[str, float] = {}
+        # Key of each increasing counter -> its last value passed on, and
+        # -> time.monotonic() since it reads lower than that (see
+        # COUNTER_DECREASE_HOLD_SECONDS).
+        self._counter_values: dict[str, float] = {}
+        self._counter_lower_since: dict[str, float] = {}
 
     def add_entities(
         self, async_add_entities: AddEntitiesCallback, entities: Iterable[Entity]
@@ -488,9 +501,54 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
             _LOGGER.debug("%s still unreadable: %s", reg.key, err)
         self._unreadable[reg.key] = time.monotonic()
 
-    @staticmethod
-    def _store_value(data: dict[str, float], reg: RegisterDef, registers: list[int]) -> None:
-        data[reg.key] = decode_value(registers, reg.data_type) * reg.scale
+    def _store_value(
+        self, data: dict[str, float], reg: RegisterDef, registers: list[int]
+    ) -> None:
+        value = decode_value(registers, reg.data_type) * reg.scale
+        if reg.state_class == "total_increasing":
+            value = self._counter_value(reg, value)
+        data[reg.key] = value
+
+    def _counter_value(self, reg: RegisterDef, value: float) -> float:
+        """The value to pass on for an increasing counter that reads
+        `value`: its last one while it reads lower for less than
+        COUNTER_DECREASE_HOLD_SECONDS."""
+        last = self._counter_values.get(reg.key)
+        if last is not None and value < last:
+            now = time.monotonic()
+            since = self._counter_lower_since.setdefault(reg.key, now)
+            if now - since < COUNTER_DECREASE_HOLD_SECONDS:
+                if since == now:
+                    _LOGGER.debug(
+                        "%s (address %s) reads %s after %s; keeping the last value",
+                        reg.key,
+                        reg.address,
+                        value,
+                        last,
+                    )
+                return last
+            _LOGGER.info(
+                "%s (address %s) went back from %s to %s",
+                reg.key,
+                reg.address,
+                last,
+                value,
+            )
+        self._counter_lower_since.pop(reg.key, None)
+        self._counter_values[reg.key] = value
+        return value
+
+    def restore_counter(self, reg: RegisterDef, value: float) -> None:
+        """Takes `value`, an increasing counter's state from before Home
+        Assistant restarted, as its last value, so a lower reading right
+        after the start is held back as well."""
+        last = self._counter_values.get(reg.key)
+        if last is not None and last >= value:
+            return
+        self._counter_values[reg.key] = value
+        if last is not None:
+            self._counter_lower_since[reg.key] = time.monotonic()
+            self.data[reg.key] = value
 
     async def async_read_value(self, reg: RegisterDef) -> float:
         """Reads a register directly, independent of what is being polled."""
