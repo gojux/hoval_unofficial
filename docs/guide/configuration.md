@@ -50,12 +50,9 @@ installations; an emptied field goes back to its default:
   gateway drops connections that are idle for longer (after about 20-30
   seconds). The integration then reconnects on its own, but each such
   poll takes several seconds longer.
-- **Modbus request timeout** (seconds, Home Assistant 2026.10 or newer)
-  — how long to wait for the gateway to answer (default: 3 seconds; on
-  Home Assistant 2026.9 its fixed 10 seconds apply). If other
-  integrations use the same gateway, the longest timeout any of them
-  asks for applies.
-  <!-- HA-COMPAT(2026.10): drop the version note. -->
+- **Modbus request timeout** (seconds) — how long to wait for the gateway
+  to answer (default: 3 seconds). If other integrations use the same
+  gateway, the longest timeout any of them asks for applies.
 - **Gap between Modbus requests** (milliseconds, 0-2000, default 0) — a
   pause Home Assistant's shared Modbus connection keeps around each request
   to the controller's device ID. Can help if the gateway sometimes doesn't

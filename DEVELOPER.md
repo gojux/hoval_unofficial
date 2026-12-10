@@ -11,7 +11,7 @@ integration. For installation and usage as an end user, see
 > Modbus connection (`homeassistant.components.modbus.async_get_unit` /
 > `async_get_temporary_unit`, library `modbus-connection` with the
 > `tmodbus` backend), hence `dependencies: ["modbus"]` in `manifest.json`
-> and a minimum of Home Assistant 2026.9. All integrations talking to the
+> and a minimum of Home Assistant 2026.10. All integrations talking to the
 > same gateway share one connection and their requests are serialized.
 > Errors are exceptions: `ModbusExceptionError` means the controller
 > answered with an error code (e.g. a register it doesn't have), every
@@ -29,14 +29,11 @@ integration. For installation and usage as an end user, see
 > the connection busy enough that this doesn't happen; the retries cover
 > longer intervals and other interruptions.
 
-<!-- HA-COMPAT(2026.10): describe the timeout as always available. -->
-> **Request timeout:** From Home Assistant 2026.10 a unit can ask for a
-> request timeout (`ModbusUnit.require_timeout`). The integration detects
-> this at runtime (`coordinator.timeout_supported()`) and only then
-> offers the timeout in the options, asking for `DEFAULT_TIMEOUT` (3 s)
-> unless the user enters another value; on 2026.9 the library default of
-> 10 s applies. The connection uses the longest timeout any consumer of
-> the gateway asks for.
+> **Request timeout:** The integration asks the unit for a request
+> timeout (`ModbusUnit.require_timeout`), `DEFAULT_TIMEOUT` (3 s) unless
+> the user enters another value in the connection settings. The
+> connection uses the longest timeout any consumer of the gateway asks
+> for.
 
 ## Supported Home Assistant versions
 
@@ -60,9 +57,10 @@ integration. For installation and usage as an end user, see
   releases in between when something relevant changed there.
 - **Marking compatibility code:** every place that exists only for older
   releases -- code, tests and docs -- gets a marker naming the release
-  from which it is no longer needed, plus what to do then:
-  `# HA-COMPAT(2026.10): always offer the field.` (in Markdown as
-  `<!-- HA-COMPAT(2026.10): ... -->`). `python3 tests/check_compat_markers.py`
+  from which it is no longer needed, plus what to do then, e.g.
+  `# HA-COMPAT(YYYY.M): always offer the field.` with the release's
+  number (in Markdown as `<!-- HA-COMPAT(YYYY.M): ... -->`).
+  `python3 tests/check_compat_markers.py`
   lists all markers and fails when one is at or below the minimum in
   `hacs.json`.
 - **Raising the minimum:** update `hacs.json`, the README and this file

@@ -37,7 +37,7 @@ energy and settings views around it.
   on does the gateway provide the cooling room setpoints, see
   [Cooling](docs/guide/heating-circuits.md#cooling). Hoval recommends
   keeping the gateway firmware up to date.
-- **Home Assistant 2026.9 or newer.** The integration uses Home
+- **Home Assistant 2026.10 or newer.** The integration uses Home
   Assistant's built-in Modbus connection, so no extra Python packages are
   needed and no Modbus YAML configuration is required.
 

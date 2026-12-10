@@ -288,13 +288,6 @@ async def write_register(unit: ModbusUnit, reg: RegisterDef, value: float) -> No
     await _with_retries(unit, request, f"Writing {reg.key} at {reg.address}")
 
 
-# HA-COMPAT(2026.10): always true from 2026.10; remove and call
-# require_timeout unconditionally.
-def timeout_supported() -> bool:
-    """Whether Home Assistant's Modbus connection takes a request timeout."""
-    return hasattr(ModbusUnit, "require_timeout")
-
-
 type HovalConfigEntry = ConfigEntry[HovalModbusCoordinator]
 
 
@@ -329,7 +322,7 @@ class HovalModbusCoordinator(DataUpdateCoordinator[dict[str, float]]):
         self.unit = modbus.async_get_unit(
             hass, entry, ModbusTcpParams(host=host, port=port), device_id
         )
-        if timeout is not None and timeout_supported():
+        if timeout is not None:
             self.unit.require_timeout(timeout)
             entry.async_on_unload(lambda: self.unit.require_timeout(None))
         # Only set when chosen, so a gap set elsewhere for this device ID

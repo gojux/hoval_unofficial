@@ -89,7 +89,7 @@ from . import (
     async_suggest_heat_pump_controller,
     update_meter_sensors,
 )
-from .coordinator import HovalModbusCoordinator, read_register, timeout_supported
+from .coordinator import HovalModbusCoordinator, read_register
 from .raise_control import async_sync_flow_setpoint_raise
 from .room_temp import has_room_sensor, parse_room_temperature
 
@@ -154,13 +154,9 @@ def _connection(user_input: dict[str, Any]) -> dict[str, Any]:
 def _reconfigure_schema() -> vol.Schema:
     advanced: dict[Any, Any] = {
         vol.Optional(CONF_SCAN_INTERVAL): SCAN_INTERVAL_VALIDATOR,
+        vol.Optional(CONF_TIMEOUT): TIMEOUT_VALIDATOR,
+        vol.Optional(CONF_MESSAGE_SPACING): MESSAGE_SPACING_VALIDATOR,
     }
-    # Only offered where Home Assistant's Modbus connection takes a request
-    # timeout; otherwise its default applies.
-    # HA-COMPAT(2026.10): always offer the field.
-    if timeout_supported():
-        advanced[vol.Optional(CONF_TIMEOUT)] = TIMEOUT_VALIDATOR
-    advanced[vol.Optional(CONF_MESSAGE_SPACING)] = MESSAGE_SPACING_VALIDATOR
     return vol.Schema(
         {
             vol.Required(CONF_NAME): str,

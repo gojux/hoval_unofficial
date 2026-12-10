@@ -491,20 +491,15 @@ def check_connection_options(token: str, entry_id: str) -> None:
     """Polling interval, timeout and gap are set in the reconfigure step; an
     emptied field goes back to its default."""
     version = request("GET", "/api/config", token=token)["version"]
-    # HA-COMPAT(2026.10): drop the check for a missing field.
-    supported = tuple(int(part) for part in version.split(".")[:2]) >= (2026, 10)
     values = advanced_values(open_reconfigure_form(token, entry_id))
-    if ("timeout" in values) != supported:
+    if "timeout" not in values:
         raise SystemExit(
-            f"Timeout option offered: {'timeout' in values}, expected {supported} "
-            f"on Home Assistant {version}"
+            f"Timeout option not offered on Home Assistant {version}"
         )
     if "scan_interval" in form_fields(open_general_form(token, entry_id)):
         raise SystemExit("The options still offer the polling interval")
 
-    changed = {"scan_interval": 30, "message_spacing": 200}
-    if supported:
-        changed["timeout"] = 5
+    changed = {"scan_interval": 30, "timeout": 5, "message_spacing": 200}
     reconfigure_and_wait_for_reload(token, entry_id, changed)
     values = advanced_values(open_reconfigure_form(token, entry_id))
     if any(values[key] != value for key, value in changed.items()):
@@ -512,9 +507,7 @@ def check_connection_options(token: str, entry_id: str) -> None:
 
     reconfigure_and_wait_for_reload(token, entry_id, {})
     values = advanced_values(open_reconfigure_form(token, entry_id))
-    defaults = {"scan_interval": 20, "message_spacing": 0}
-    if supported:
-        defaults["timeout"] = 3.0
+    defaults = {"scan_interval": 20, "timeout": 3.0, "message_spacing": 0}
     if any(values[key] != value for key, value in defaults.items()):
         raise SystemExit(f"Emptied connection options didn't go back to the defaults: {values}")
     print(f"OK: polling interval, timeout and gap are set when reconfiguring ({version})")

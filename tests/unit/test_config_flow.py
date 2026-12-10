@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 from conftest import MockController, set_register
@@ -336,17 +336,3 @@ async def test_reconfigure_already_configured(
     assert result["reason"] == "reconfigure_successful"
     assert entry.unique_id == "192.0.2.30:1502:2"
 
-
-# HA-COMPAT(2026.10): drop the test, the field is always offered.
-async def test_reconfigure_without_timeout_support(
-    hass: HomeAssistant, mock_controller: MockController
-) -> None:
-    """The timeout isn't offered where Home Assistant's Modbus connection
-    doesn't take one."""
-    entry = mock_entry(hass)
-    with patch(
-        "custom_components.hoval_unofficial.config_flow.timeout_supported",
-        return_value=False,
-    ):
-        result = await start_reconfigure_flow(hass, entry)
-    assert advanced_fields(result) == [CONF_SCAN_INTERVAL, CONF_MESSAGE_SPACING]
