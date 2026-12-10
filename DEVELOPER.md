@@ -80,8 +80,10 @@ integration. For installation and usage as an end user, see
   (`via_device_id`, the registry ID from `installation_device_id`): each
   found buffer module (`buffer_module_device_info`, named "Buffer", or
   with both modules by its role from `BUFFER_MODULE_ROLES`, see
-  `buffer_module_device_translation`) and the solar module
-  (`solar_module_device_info`). A module's device is named through its
+  `buffer_module_device_translation`), the solar module
+  (`solar_module_device_info`) and each found ventilation module
+  (`ventilation_device_info`, numbered by `ventilation_device_placeholders`
+  only if there are several). A module's device is named through its
   translation key, with the entry's title as the `installation`
   placeholder; its entities are named without the module's name.
 - `const.py` – register map for a real Hoval controller; addresses and
@@ -97,8 +99,16 @@ integration. For installation and usage as an end user, see
   and its temperature sensors are found by `async_read_solar_module` in
   `__init__.py`, stored as `CONF_SOLAR_MODULE` / `CONF_SOLAR_SENSORS`),
   plus
+  the sensors of each found ventilation module (`VentilationModule.sensors`;
+  a CO2 or VOC sensor in ppm enabled only if found,
+  `ventilation_sensor_enabled`; the modules and their sensors are found by
+  `async_read_ventilation_modules` in `__init__.py`, which looks at all 16
+  UnitIds, a module not found before with a single attempt, and stored as
+  `CONF_VENTILATION_MODULES` / `CONF_VENTILATION_SENSORS`), plus
   dedicated enum sensors (device_class `enum`) that translate raw codes
-  into localized texts (English/German): `HovalStatusSensor` (status),
+  into localized texts (English/German): `HovalEnumSensor` for the hot
+  water status (if hot water is present), each found buffer module's status
+  and each ventilation module's status, `HovalStatusSensor` (status),
   `HovalControllerErrorSensor` (error code, 255 = no error), the Smart
   Grid status sensor, `HovalSolarStatusSensor` per found solar collector
   and, per heating circuit, the control strategy and
@@ -158,9 +168,22 @@ integration. For installation and usage as an end user, see
   only under conditions: the flow setpoint raises (`flow_setpoint_raise_offered`,
   range from `flow_setpoint_raise_bounds`), the buffer Smart Grid offsets per
   found buffer module (`buffer_module_key`, on the module's device), the Smart Grid offsets per
-  present circuit (heating and cooling, any strategy). A
+  present circuit (heating and cooling, any strategy), and each found
+  ventilation module's humidity setpoint and airflows of constant and eco
+  (the airflows disabled, as the fan sets the active mode's). A
   written value is shown right away until the next poll confirms it
   (`change_pending` attribute, given up after 90 s)
+- `fan.py` – `HovalVentilationFan`, the ventilation unit of each found
+  ventilation module: off is standby, the presets are the other operating
+  modes. `supported_features` only includes `SET_SPEED` in the modes with an
+  airflow of their own (constant, eco), which Home Assistant's
+  `fan.set_percentage` service then checks; the percentage writes that
+  mode's airflow register, raised to `VENTILATION_MODULATION_MIN`. Turning
+  on returns to the last program (`last_program` attribute, kept by
+  `RestoreEntity`). Mode and airflow are shown optimistically until the
+  controller confirms them, as for the heating circuits
+- `binary_sensor.py` – whether each present heating circuit's pump runs
+  (`CIRCUIT_PUMP_REGISTERS`, disabled by default)
 - `switch.py` – the switch for the automatic flow setpoint raise
   (`RestoreEntity`, off when first created)
 - `constant_control.py` – `ConstantFlowControl`, one per heating circuit on

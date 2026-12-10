@@ -172,6 +172,9 @@
     },
     "cooling_buffer": {
       "name": "{installation} Cooling buffer"
+    },
+    "ventilation": {
+      "name": "{installation} Ventilation{number}"
     }
   },
   "entity": {
@@ -220,6 +223,25 @@
             }
           }
         }
+      }
+    },
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "week1": "Week 1",
+              "week2": "Week 2",
+              "constant": "Constant",
+              "eco": "Eco"
+            }
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "circuit_pump": {
+        "name": "Pump heating circuit {circuit}"
       }
     },
     "select": {
@@ -295,6 +317,15 @@
       },
       "constant_cooling_flow": {
         "name": "Constant cooling flow setpoint heating circuit {circuit}"
+      },
+      "ventilation_humidity_setpoint": {
+        "name": "Humidity setpoint"
+      },
+      "ventilation_normal_modulation": {
+        "name": "Airflow constant"
+      },
+      "ventilation_eco_modulation": {
+        "name": "Airflow eco"
       }
     },
     "sensor": {
@@ -734,6 +765,90 @@
           "warning": "Warning / info",
           "unknown": "Unknown"
         }
+      },
+      "dhw_status": {
+        "name": "Status hot water",
+        "state": {
+          "switched_off": "Switched off",
+          "normal_charging": "Normal charging",
+          "comfort_charging": "Comfort charging",
+          "forced_reduction": "Forced reduction",
+          "forced_charging": "Forced charging",
+          "fault": "Fault",
+          "draw_off": "Hot water draw-off",
+          "warning": "Warning",
+          "reduced_charging": "Reduced charging",
+          "frost_protection": "Frost protection",
+          "smart_grid_preferred": "Smart Grid preferred operation",
+          "smart_grid_forced_consumption": "Smart Grid forced consumption",
+          "unknown": "Unknown"
+        }
+      },
+      "buffer_status": {
+        "name": "Status",
+        "state": {
+          "no_demand": "No demand",
+          "demand_temperature_low": "Demand, temperature low",
+          "demand_setpoint_not_reached": "Demand, setpoint not reached",
+          "demand_switching_delay": "Demand, switching delay / run-on",
+          "setpoint_reached": "Demand, setpoint reached",
+          "forced_energy": "Forced energy",
+          "skimming": "Skimming",
+          "smart_grid_preferred": "Smart Grid preferred operation",
+          "smart_grid_forced_consumption": "Smart Grid forced consumption",
+          "unknown": "Unknown"
+        }
+      },
+      "ventilation_status": {
+        "name": "Status",
+        "state": {
+          "off": "Off (standby)",
+          "normal": "Normal ventilation",
+          "voc_mode": "VOC mode",
+          "humidity_mode": "Humidity mode",
+          "frost_protection": "Frost protection",
+          "coolvent": "CoolVent",
+          "fault": "Fault",
+          "summer_humidity": "Summer humidity",
+          "switch_off_delay": "Switch-off delay",
+          "unknown": "Unknown"
+        }
+      },
+      "ventilation_airflow_setpoint": {
+        "name": "Airflow setpoint"
+      },
+      "ventilation_airflow": {
+        "name": "Airflow"
+      },
+      "ventilation_extract_air_humidity": {
+        "name": "Extract air humidity"
+      },
+      "ventilation_outdoor_air_temp": {
+        "name": "Outdoor air temperature"
+      },
+      "ventilation_extract_air_temp": {
+        "name": "Extract air temperature"
+      },
+      "ventilation_voc_extract_air_percent": {
+        "name": "VOC extract air relative"
+      },
+      "ventilation_voc_outdoor_air_percent": {
+        "name": "VOC outdoor air relative"
+      },
+      "ventilation_co2_extract_air_percent": {
+        "name": "CO2 extract air relative"
+      },
+      "ventilation_co2_extract_air": {
+        "name": "CO2 extract air"
+      },
+      "ventilation_voc_extract_air": {
+        "name": "VOC extract air"
+      },
+      "ventilation_voc_outdoor_air": {
+        "name": "VOC outdoor air"
+      },
+      "ventilation_maintenance_remaining": {
+        "name": "Time until maintenance"
       }
     },
     "switch": {
@@ -775,6 +890,9 @@
     },
     "write_failed": {
       "message": "Writing to the controller failed ({register}): {error}"
+    },
+    "ventilation_airflow_not_settable": {
+      "message": "The airflow of the ventilation can only be set in the presets \"Constant\" and \"Eco\"."
     }
   }
 }

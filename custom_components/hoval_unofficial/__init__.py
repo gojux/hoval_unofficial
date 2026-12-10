@@ -40,6 +40,12 @@ from .const import (
     SOLAR_SENSORS,
     SolarSensor,
     solar_sensor_plausible,
+    CONF_VENTILATION_MODULES,
+    CONF_VENTILATION_SENSORS,
+    VENTILATION_MODULES,
+    found_ventilation_modules,
+    ventilation_module_key,
+    ventilation_sensor_plausible,
     DHW_BOTTOM_TEMP_REGISTER,
     DHW_CURRENT_TEMP_REGISTER,
     HEATING_CIRCUIT_1,
@@ -108,6 +114,8 @@ FRONTEND_SCRIPTS = ("hoval-schema-card.js", "hoval-dashboard-strategy.js")
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.FAN,
     Platform.NUMBER,
     Platform.SELECT,
     Platform.WATER_HEATER,
@@ -187,6 +195,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> boo
             )
         except UpdateFailed:
             pass
+    if CONF_VENTILATION_MODULES not in entry.options:
+        try:
+            circuit_options.update(
+                await async_read_ventilation_modules(coordinator, entry.options)
+            )
+        except UpdateFailed:
+            pass
     if CONF_HEAT_PUMP_CONTROLLER not in entry.options:
         try:
             controller = await async_suggest_heat_pump_controller(
@@ -254,6 +269,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> boo
             sensor.reg.key
             for sensor in SOLAR_SENSORS
             if sensor.enabled and sensor.reg.key in entry.options.get(CONF_SOLAR_SENSORS, ())
+        ],
+    )
+    # And for the ventilation modules' CO2 and VOC sensors.
+    _enable_sensors(
+        hass,
+        entry,
+        [
+            sensor.reg.key
+            for module in found_ventilation_modules(entry.options)
+            for sensor in module.sensors
+            if sensor.enabled
+            and sensor.reg.key in entry.options.get(CONF_VENTILATION_SENSORS, ())
         ],
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -401,6 +428,10 @@ def _found_module_devices(entry: ConfigEntry) -> set[tuple[str, str]]:
     modules = [buffer_module_key(unit_id) for unit_id in found_buffer_modules(entry.options)]
     if entry.options.get(CONF_SOLAR_MODULE):
         modules.append(SOLAR_MODULE_DEVICE)
+    modules.extend(
+        ventilation_module_key(module.unit_id)
+        for module in found_ventilation_modules(entry.options)
+    )
     return {(DOMAIN, module_device_identifier(entry, module)) for module in modules}
 
 
@@ -542,6 +573,43 @@ async def async_read_solar_module(
             if sensor not in probes and await found(sensor)
         ]
     return {CONF_SOLAR_MODULE: bool(sensors), CONF_SOLAR_SENSORS: sensors}
+
+
+async def async_read_ventilation_modules(
+    coordinator: HovalModbusCoordinator, stored: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Which ventilation modules (HV) the installation has, by a plausible
+    extract air temperature, and which of their CO2 and VOC sensors are
+    fitted, as options to store. Registers are asked as in
+    async_read_buffers, except that one not found before is asked with a
+    single attempt from the start, so looking at all 16 modules stays quick
+    on a controller that doesn't answer for missing ones. Raises
+    UpdateFailed."""
+    modules_before = set(stored.get(CONF_VENTILATION_MODULES, ()))
+    sensors_before = set(stored.get(CONF_VENTILATION_SENSORS, ()))
+    modules: list[int] = []
+    sensors: list[str] = []
+    for module in VENTILATION_MODULES.values():
+        if not temp_sensor_plausible(
+            await coordinator.async_read_value_if_present(
+                module.probe_reg,
+                unanswered_absent=True,
+                found_before=module.unit_id in modules_before,
+            )
+        ):
+            continue
+        modules.append(module.unit_id)
+        for sensor in module.sensors:
+            if sensor.plausible_range is not None and ventilation_sensor_plausible(
+                sensor,
+                await coordinator.async_read_value_if_present(
+                    sensor.reg,
+                    unanswered_absent=True,
+                    found_before=sensor.reg.key in sensors_before,
+                ),
+            ):
+                sensors.append(sensor.reg.key)
+    return {CONF_VENTILATION_MODULES: modules, CONF_VENTILATION_SENSORS: sensors}
 
 
 async def async_read_dhw_bottom_sensor(

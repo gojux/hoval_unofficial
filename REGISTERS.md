@@ -73,6 +73,7 @@ Addresses for heating circuits 1 / 2 / 3.
 | 1493 / 1494 / 1495 | Current room setpoint | Raum-Soll | S16 | 0.1 | R | y | – |
 | 1501 / 1502 / 1503 | Status of the circuit's control | Status Heizkreisregelung | U8 | enum | R | y | – |
 | 1510 / 1511 / 1512 | Room temperature (read and sent) | Raum-Ist | S16 | 0.1 | R/W | y | – |
+| 19706 / 19707 / 19708 | Pump runs (`pump_hc1`–`3`, 0 = off, 1 = on) | Pumpe | U8 | – | R | – | – |
 | 19482 / 23755 / 23756 | Constant flow setpoint cooling | Vorlauf Soll Konstantanf. Kühlen | S16 | 0.1 | R/W | – | – |
 | 27510 / 27511 / 27512 | Control strategy | Regelstrategie | U8 | enum | R/W | y | – |
 | 27528 / 27529 / 27530 | Smart Grid offset heating | SmartGrid Offset Raum-Sollw. Heizen | S16 | 0.1 K | R/W | –¹ | – |
@@ -98,12 +99,17 @@ shows cooling at strategy 0, 1 or 2.
 | 1499 | `dhw_actual_target_temp` | Warmwasser-Soll | S16 | 0.1 | R | y |
 | 1500 | `dhw_current_temp` | Warmwasser-Ist SF | S16 | 0.1 | R | y |
 | 27483 | `dhw_bottom_temp` | Warmwasser - Isttemperatur Unten (SF2) (only with this sensor) | S16 | 0.1 | R | – ¹ |
+| 1504 | `dhw_status` | Status Warmwasserregelung | U8 | enum | R | – ² |
 | 27509 | `smart_grid_offset_dhw` | Smart-Grid (Offset) WW-Sollwert | S16 | 0.1 K | R/W | y |
 
 ¹ From the Modbus guideline (example sheet), which lists it as U16. Not every
 tank has this sensor; on an installation without it the controller reads 0,
 which the integration takes as "no sensor". Not checked yet with the sensor
 fitted.
+
+² The datapoint list documents codes 0–8, 12 and 13; the guideline
+additionally lists 9 (frost protection). The integration uses the
+guideline's list.
 
 ## Smart Grid
 
@@ -143,6 +149,13 @@ modules found, the entities are named heating / cooling buffer.
 | 17324 / 17386 | `buffer_module_temp_142` / `_143` | Puffer PF/KPF2 Ist (PS UnitId 142 / 143), top | S16 | 0.1 | R | y (143) |
 | 17325 / 17387 | `buffer_module_temp2_142` / `_143` | Puffer PF2/KPF Ist, bottom | S16 | 0.1 | R | y (143) |
 | 17323 / 17385 | `buffer_module_setpoint_142` / `_143` | Puffer-Soll | S16 | 0.1 | R | y (143) |
+| 17322 / 17384 | `buffer_module_status_142` / `_143` | Status Puffer | U8 | enum | R | – |
+
+The datapoint list gives the buffer status codes for the charging and for
+the discharging control, with different texts for 2 and 3 (charging:
+"charging", "setpoint reached, run-on"; discharging: "setpoint not reached",
+"switching delay"). The integration names them so that they hold for both:
+"demand, setpoint not reached" and "demand, switching delay / run-on".
 
 ## Solar module
 
@@ -185,6 +198,56 @@ Further solar modules (UnitId 66–80) use the same datapoints at other
 addresses (86 higher per module for 1–86, 23 higher for 29067–29089), e.g.
 96 for the current collector power of module 66. The integration only uses
 the first module.
+
+## Ventilation modules
+
+Ventilation units (HomeVent) on a ventilation module (HV, UnitId 513–528).
+Which UnitId a unit has depends on the installation, so the integration
+looks at all 16. None of these registers has been checked on a real
+installation yet; the addresses and value lists come from the datapoint
+list and match a configuration of an installation with UnitId 520.
+
+Read when the integration starts and when the experimental functions are
+opened: a value other than 0 within -20 to 110 °C at the extract air
+temperature means the module is there. Its CO2 and VOC sensors (ppm) are
+looked for once the module is found: a value from 1 to 10000 means the
+sensor is fitted; one without such a value is created disabled.
+
+Each module has two blocks of 13 registers. The first starts at 23531 for
+UnitId 513, the second at 28843; both are 13 higher for each further
+module. The table gives the offset within the block and, as an example, the
+address for UnitId 520.
+
+| Block offset | Address (520) | Key (with the UnitId) | Datapoint (Hoval) | Type | Scale | Access | Verified |
+|---|---|---|---|---|---|---|---|
+| 1st + 0 | 23622 | `ventilation_mode` | Betriebswahl Lüftung | LIST | – | R/W | – |
+| 1st + 1 | 23623 | `ventilation_normal_modulation` | Normal-Lüftungsmodulation (15–100 %) | U8 | 1 % | R/W | – |
+| 1st + 2 | 23624 | `ventilation_eco_modulation` | Spar-Lüftungsmodulation (15–100 %) | U8 | 1 % | R/W | – |
+| 1st + 3 | 23625 | `ventilation_airflow_setpoint` | Lüftungsmodulation (Luftmenge Soll) | U8 | 1 % | R | – |
+| 1st + 4 | 23626 | `ventilation_humidity_setpoint` | Feuchte Sollwert (30–65 %) | U8 | 1 % | R/W | – |
+| 1st + 5 | 23627 | `ventilation_extract_air_humidity` | Feuchtigkeit Abluft | U8 | 1 % | R | – |
+| 1st + 6 | 23628 | `ventilation_voc_extract_air_percent` | VOC Abluft | U8 | 1 % | R | – |
+| 1st + 7 | 23629 | `ventilation_voc_outdoor_air_percent` | VOC Aussenluft | U8 | 1 % | R | – |
+| 1st + 9 | 23631 | `ventilation_status` | Status Lüftungsregelung | U8 | enum | R | – |
+| 1st + 10 | 23632 | `ventilation_outdoor_air_temp` | Temperatur Aussenluft | S16 | 0.1 | R | – |
+| 1st + 11 | 23633 | `ventilation_extract_air_temp` | Temperatur Abluft | S16 | 0.1 | R | – |
+| 1st + 12 | 23634 | `ventilation_airflow` | Ventilator Fortluft soll (Luftmenge Ist) | U8 | 1 % | R | – |
+| 2nd + 3 | 28937 | `ventilation_maintenance_remaining` | Restlaufzeit Wartungszähler (weeks) | S32 | 7 d | R | – |
+| 2nd + 6 | 28940 | `ventilation_co2_extract_air_percent` | CO2 Abluft | U8 | 1 % | R | – |
+| 2nd + 7 | 28941 | `ventilation_co2_extract_air` | CO2 Abluft Rohwert | U16 | 1 ppm | R | – |
+| 2nd + 8 | 28942 | `ventilation_voc_extract_air` | VOC Abluft Rohwert | U16 | 1 ppm | R | – |
+| 2nd + 9 | 28943 | `ventilation_voc_outdoor_air` | VOC Aussenluft Rohwert | S16 | 1 ppm | R | – |
+
+Operating mode: 0 = standby, 1 = week 1, 2 = week 2, 4 = constant (airflow
+of 1st + 1), 5 = eco (airflow of 1st + 2). Status of the ventilation
+control: 0 = off (standby), 1 = normal, 2 = VOC mode, 3 = humidity mode,
+4 = frost protection, 5 = CoolVent, 6 = fault, 7 = summer humidity, 8 =
+switch-off delay.
+
+Not used: 1st + 8 (air quality control, writable, without a value list),
+the maintenance and cleaning settings and acknowledgement in the 2nd block,
+and the commands (32132 for UnitId 513, 1 higher per module: processor
+reset, fault reset).
 
 ## Other registers checked on a real installation
 

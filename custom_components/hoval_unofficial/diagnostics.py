@@ -9,7 +9,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
 from modbus_connection import ModbusError
 
-from .const import DOMAIN, CONF_DEVICE_ID
+from .const import (
+    DOMAIN,
+    CONF_DEVICE_ID,
+    VENTILATION_BLOCK_SIZE,
+    VENTILATION_MODULES,
+    found_ventilation_modules,
+)
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator, read_registers
 
 REDACTED = "**REDACTED**"
@@ -41,6 +47,40 @@ async def _async_solar_module_registers(
     return blocks
 
 
+async def _async_ventilation_module_registers(
+    coordinator: HovalModbusCoordinator, entry: HovalConfigEntry
+) -> dict[str, dict[str, list[int] | str]]:
+    """The raw registers of the ventilation modules found, by UnitId and
+    the address of each block's first register, or the error reading it.
+    Without a module found, the extract air temperature of each possible one
+    (which the module is found by), to tell why. Read with a single attempt,
+    as a controller without the module may not answer."""
+
+    async def read(address: int, count: int) -> list[int] | str:
+        try:
+            return await read_registers(
+                coordinator.unit, "holding", address, count, attempts=1
+            )
+        except ModbusError as err:
+            return f"{type(err).__name__}: {err}"
+
+    found = found_ventilation_modules(entry.options)
+    if not found:
+        return {
+            str(module.unit_id): {
+                str(module.probe_reg.address): await read(module.probe_reg.address, 1)
+            }
+            for module in VENTILATION_MODULES.values()
+        }
+    blocks: dict[str, dict[str, list[int] | str]] = {}
+    for module in found:
+        blocks[str(module.unit_id)] = {
+            str(address): await read(address, VENTILATION_BLOCK_SIZE)
+            for address in (module.block_address, module.air_quality_block_address)
+        }
+    return blocks
+
+
 def _redact_entity_ids(options: dict[str, Any]) -> dict[str, Any]:
     return {
         key: (REDACTED if key.endswith("entity_id") and value else value)
@@ -66,6 +106,9 @@ async def async_get_config_entry_diagnostics(
         "last_update_success": coordinator.last_update_success,
         "register_values": dict(coordinator.data or {}),
         "solar_module_registers": await _async_solar_module_registers(coordinator),
+        "ventilation_module_registers": await _async_ventilation_module_registers(
+            coordinator, entry
+        ),
         "room_temp_writers": {
             key: writer.as_diagnostics()
             for key, writer in coordinator.room_temp_writers.items()

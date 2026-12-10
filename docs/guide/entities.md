@@ -39,7 +39,11 @@ Part of the documentation of the
   current status (e.g. "Normal heating" or "Smart Grid preferred operation,
   heating"); the heat pump's flow rate and the speed of its circulation
   pump, which help to check the hydraulics, e.g. whether a heating circuit
-  pumps more water than the heat pump.
+  pumps more water than the heat pump; the status of the hot water control
+  (e.g. "Normal charging" or "Hot water draw-off") and of each buffer
+  module (e.g. "Demand, setpoint reached").
+- **Pump per heating circuit**, disabled by default — a binary sensor
+  showing whether the circuit's pump runs.
 - Counters and codes are listed under **Diagnostic** on the device page:
   operating hours, switching cycles, defrost cycles, compressor runtime,
   the controller's error code and the heat generator's status code.
@@ -56,6 +60,9 @@ Part of the documentation of the
   only if they are there, see [Options](configuration.md#options).
 - **Solar thermal system** — the sensors of a solar module, if the
   installation has one; see [Solar module](#solar-module).
+- **Ventilation (HomeVent)** — a `fan` entity, sensors and settings for each
+  ventilation unit on a ventilation module, if the installation has one;
+  see [Ventilation](#ventilation).
 - **Flow setpoint raise** (experimental, see
   [Flow setpoint raise](experimental.md#flow-setpoint-raise)) — how much higher than the
   circuit's flow setpoint the heat pump heats.
@@ -74,8 +81,9 @@ shown again.
 The integration's entities belong to the device of the controller, named
 as you named the integration. A module with its own address on the
 controller's bus gets a device of its own, connected through the
-controller's: each buffer module (**… Buffer**) and the solar module
-(**… Solar module**). A module's device that is no longer found can be
+controller's: each buffer module (**… Buffer**), the solar module
+(**… Solar module**) and each ventilation module (**… Ventilation**,
+numbered if there are several). A module's device that is no longer found can be
 deleted on its device page, with its entities; once none of its entities
 is left, it is removed on its own.
 
@@ -120,6 +128,53 @@ These sensors haven't been checked on a real installation yet (see
 [REGISTERS.md](../../REGISTERS.md)); reports are welcome. The entry's diagnostics
 download (three-dot menu → **Download diagnostics**) contains the module's
 raw registers for that.
+
+## Ventilation
+
+For each ventilation unit (HomeVent) on a TopTronic E ventilation module
+(HV, UnitId 513–528), the integration creates a device **… Ventilation**
+with:
+
+- a **fan** entity for the operating mode and the airflow, see below;
+- the sensors **Status** (e.g. "Normal ventilation", "Humidity mode",
+  "Frost protection"), **Airflow setpoint**, **Airflow**, **Extract air
+  humidity**, **Outdoor air temperature** and **Extract air temperature**;
+- **CO2 extract air**, **VOC extract air** and **VOC outdoor air** in ppm,
+  enabled if the unit has the sensor; the same values in % as given by the
+  controller (**… relative**) and the **Time until maintenance**,
+  disabled by default;
+- the settings **Humidity setpoint** (the highest relative humidity,
+  30–65 %), and, disabled by default, **Airflow constant** and **Airflow
+  eco** (15–100 %).
+
+The fan entity maps the controller's operating modes:
+
+| Controller mode | Home Assistant | Airflow (percentage) |
+|---|---|---|
+| Standby | **Off** | – |
+| Week 1 / Week 2 | **On**, preset **Week 1** / **Week 2** | not offered (the controller's schedule) |
+| Constant | **On**, preset **Constant** | settable (Airflow constant) |
+| Eco | **On**, preset **Eco** | settable (Airflow eco) |
+
+- An airflow below 15 % is raised to 15 %, the lowest the controller
+  takes; 0 % turns the fan off.
+- **Turning on** returns to the mode the unit had before it was turned off
+  (Week 1 if none is known). Turned on with an airflow, it goes to
+  Constant, unless that mode was Eco.
+- While the mode has no airflow of its own, the fan doesn't offer one; the
+  airflow the unit runs with is shown by the sensors.
+- A mode or airflow set is shown right away, like the heating circuits'
+  modes; the attributes `mode_change_pending` and
+  `percentage_change_pending` are `true` until the controller reports it.
+
+The **Airflow constant** and **Airflow eco** numbers set the airflow of a
+mode that isn't active, e.g. the eco airflow while the unit runs constant.
+
+The integration looks for ventilation modules when it is set up and
+whenever the experimental functions are opened. These entities haven't
+been checked on a real installation yet (see
+[REGISTERS.md](../../REGISTERS.md)); reports are welcome. The diagnostics
+download contains the module's raw registers.
 
 ## Using domestic hot water (water_heater entity)
 

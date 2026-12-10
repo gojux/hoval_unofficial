@@ -84,6 +84,7 @@ from .const import (
 from . import (
     async_read_buffers,
     async_read_solar_module,
+    async_read_ventilation_modules,
     async_read_circuit_options,
     async_read_dhw_bottom_sensor,
     async_suggest_heat_pump_controller,
@@ -429,6 +430,9 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
             solar_module = await async_read_solar_module(
                 coordinator, self.config_entry.options
             )
+            ventilation_modules = await async_read_ventilation_modules(
+                coordinator, self.config_entry.options
+            )
         except UpdateFailed:
             return self.async_abort(reason="cannot_read")
         buffer_module = buffer_modules[CONF_BUFFER_MODULE]
@@ -443,7 +447,13 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
             return self._async_show_experimental()
 
         old = self.config_entry.options
-        options = {**old, **user_input, **buffer_modules, **solar_module}
+        options = {
+            **old,
+            **user_input,
+            **buffer_modules,
+            **solar_module,
+            **ventilation_modules,
+        }
         if buffer_module:
             options[CONF_EXPERIMENTAL_FLOW_SETPOINT_RAISE] = False
 

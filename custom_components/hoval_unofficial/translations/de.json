@@ -156,6 +156,9 @@
     },
     "cooling_buffer": {
       "name": "{installation} Kühlpuffer"
+    },
+    "ventilation": {
+      "name": "{installation} Lüftung{number}"
     }
   },
   "entity": {
@@ -204,6 +207,25 @@
             }
           }
         }
+      }
+    },
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "week1": "Woche 1",
+              "week2": "Woche 2",
+              "constant": "Konstant",
+              "eco": "Sparbetrieb"
+            }
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "circuit_pump": {
+        "name": "Pumpe Heizkreis {circuit}"
       }
     },
     "select": {
@@ -279,6 +301,15 @@
       },
       "constant_cooling_flow": {
         "name": "Vorlauf-Soll Konstant Kühlen Heizkreis {circuit}"
+      },
+      "ventilation_humidity_setpoint": {
+        "name": "Feuchte-Sollwert"
+      },
+      "ventilation_normal_modulation": {
+        "name": "Luftmenge Konstantbetrieb"
+      },
+      "ventilation_eco_modulation": {
+        "name": "Luftmenge Sparbetrieb"
       }
     },
     "sensor": {
@@ -718,6 +749,90 @@
           "warning": "Warnung / Info",
           "unknown": "Unbekannt"
         }
+      },
+      "dhw_status": {
+        "name": "Status Warmwasser",
+        "state": {
+          "switched_off": "Abgeschaltet",
+          "normal_charging": "Normal-Ladebetrieb",
+          "comfort_charging": "Komfort-Ladebetrieb",
+          "forced_reduction": "Zwangsdrosselung",
+          "forced_charging": "Zwangsladung",
+          "fault": "Störung",
+          "draw_off": "Warmwasserentnahme",
+          "warning": "Warnung",
+          "reduced_charging": "Reduzierter Ladebetrieb",
+          "frost_protection": "Frostbetrieb",
+          "smart_grid_preferred": "Vorzugsbetrieb SmartGrid",
+          "smart_grid_forced_consumption": "Abnahmezwang SmartGrid",
+          "unknown": "Unbekannt"
+        }
+      },
+      "buffer_status": {
+        "name": "Status",
+        "state": {
+          "no_demand": "Keine Anforderung",
+          "demand_temperature_low": "Anforderung, Temperatur tief",
+          "demand_setpoint_not_reached": "Anforderung, Sollwert nicht erfüllt",
+          "demand_switching_delay": "Anforderung, Umschaltverzögerung / Nachlauf",
+          "setpoint_reached": "Anforderung, Sollwert erfüllt",
+          "forced_energy": "Energiezwang",
+          "skimming": "Abschöpffunktion",
+          "smart_grid_preferred": "Vorzugsbetrieb SmartGrid",
+          "smart_grid_forced_consumption": "Abnahmezwang SmartGrid",
+          "unknown": "Unbekannt"
+        }
+      },
+      "ventilation_status": {
+        "name": "Status",
+        "state": {
+          "off": "Aus (Standby)",
+          "normal": "Normaler Lüftungsbetrieb",
+          "voc_mode": "VOC-Modus",
+          "humidity_mode": "Feuchtigkeitsmodus",
+          "frost_protection": "Frostschutz",
+          "coolvent": "CoolVent",
+          "fault": "Störung",
+          "summer_humidity": "Sommerfeuchte",
+          "switch_off_delay": "Ausschaltstopp",
+          "unknown": "Unbekannt"
+        }
+      },
+      "ventilation_airflow_setpoint": {
+        "name": "Luftmenge Soll"
+      },
+      "ventilation_airflow": {
+        "name": "Luftmenge Ist"
+      },
+      "ventilation_extract_air_humidity": {
+        "name": "Feuchte Abluft"
+      },
+      "ventilation_outdoor_air_temp": {
+        "name": "Temperatur Außenluft"
+      },
+      "ventilation_extract_air_temp": {
+        "name": "Temperatur Abluft"
+      },
+      "ventilation_voc_extract_air_percent": {
+        "name": "VOC Abluft relativ"
+      },
+      "ventilation_voc_outdoor_air_percent": {
+        "name": "VOC Außenluft relativ"
+      },
+      "ventilation_co2_extract_air_percent": {
+        "name": "CO2 Abluft relativ"
+      },
+      "ventilation_co2_extract_air": {
+        "name": "CO2 Abluft"
+      },
+      "ventilation_voc_extract_air": {
+        "name": "VOC Abluft"
+      },
+      "ventilation_voc_outdoor_air": {
+        "name": "VOC Außenluft"
+      },
+      "ventilation_maintenance_remaining": {
+        "name": "Restlaufzeit bis Wartung"
       }
     },
     "switch": {
@@ -775,6 +890,9 @@
     },
     "write_failed": {
       "message": "Das Schreiben auf die Steuerung ist fehlgeschlagen ({register}): {error}"
+    },
+    "ventilation_airflow_not_settable": {
+      "message": "Die Luftmenge der Lüftung lässt sich nur in den Voreinstellungen „Konstant“ und „Sparbetrieb“ einstellen."
     }
   }
 }

@@ -75,6 +75,13 @@ SOLAR_YIELD_TOTAL = (8, 9)
 SOLAR_STATUS = 69
 SOLAR_FLOW_RATE = 79
 SOLAR_STORAGE_BOTTOM = 71
+# Ventilation module (HV UnitId 520): operating mode, airflow in "Constant",
+# status and extract air temperature.
+VENTILATION_MODE = 23622
+VENTILATION_NORMAL_MODULATION = 23623
+VENTILATION_STATUS = 23631
+VENTILATION_EXTRACT_AIR_TEMP = 23633
+VENTILATION_FAN = "fan.e2e_heat_pump_ventilation"
 # Low word of the buffer sensor (WPF, 27493/27494).
 BUFFER_SENSOR = 27494
 # The simulator leaves reads of the range between these unanswered.
@@ -103,6 +110,8 @@ EXPECTED_DISABLED_SUBSTRINGS = [
     "setpoint_raise",
     "room_temperature_heating_circuit",
     "room_setpoint_heating_circuit",
+    "_pump_pump_heating_circuit",
+    "status_hot_water",
 ]
 
 
@@ -1045,6 +1054,56 @@ def check_solar_module(token: str, entry_id: str) -> None:
     print("OK: a second solar collector is found and numbered")
 
 
+def check_ventilation_module(token: str, entry_id: str) -> None:
+    """No ventilation module is found while its registers read 0; it is
+    found at its UnitId when the experimental functions are saved, and its
+    fan entity switches the operating mode and sets the airflow."""
+
+    def options() -> dict:
+        return request(
+            "GET", f"/api/diagnostics/config_entry/{entry_id}", token=token
+        )["data"]["config_entry"]["options"]
+
+    if options().get("ventilation_modules") != []:
+        raise SystemExit(f"A ventilation module was found although there is none: {options()}")
+    if any(s["entity_id"].startswith("fan.") for s in request("GET", "/api/states", token=token)):
+        raise SystemExit("A fan exists without a ventilation module")
+    print("OK: without a ventilation module, there is no fan")
+
+    write_sim(VENTILATION_EXTRACT_AIR_TEMP, 215)
+    write_sim(VENTILATION_MODE, 1)
+    write_sim(VENTILATION_NORMAL_MODULATION, 60)
+    write_sim(VENTILATION_STATUS, 1)
+    submit_form(token, open_options_step(token, entry_id, "experimental"), {})
+    fan = wait_for_attribute(token, VENTILATION_FAN, lambda s: s["state"] == "on")
+    if fan["attributes"].get("preset_mode") != "week1" or "percentage" in fan["attributes"]:
+        raise SystemExit(f"The fan doesn't show week 1 without an airflow: {fan}")
+    wait_for_attribute(token, "_ventilation_extract_air_temperature", lambda s: s["state"] == "21.5")
+    wait_for_attribute(token, "_ventilation_status", lambda s: s["state"] == "normal")
+    if options().get("ventilation_modules") != [520]:
+        raise SystemExit(f"The ventilation module wasn't found at UnitId 520: {options()}")
+    check_module_device(token, entry_id, "ventilation_module_520", "Ventilation")
+    print("OK: the ventilation module is found at its UnitId and is a device of its own")
+
+    call_service(token, "fan", "set_preset_mode", {"entity_id": VENTILATION_FAN, "preset_mode": "constant"})
+    expect_sim(VENTILATION_MODE, 4)
+    wait_for_attribute(token, VENTILATION_FAN, lambda s: s["attributes"].get("percentage") == 60)
+    call_service(token, "fan", "set_percentage", {"entity_id": VENTILATION_FAN, "percentage": 10})
+    expect_sim(VENTILATION_NORMAL_MODULATION, 15)
+    call_service(token, "fan", "turn_off", {"entity_id": VENTILATION_FAN})
+    expect_sim(VENTILATION_MODE, 0)
+    call_service(token, "fan", "turn_on", {"entity_id": VENTILATION_FAN})
+    expect_sim(VENTILATION_MODE, 4)
+    print("OK: the fan switches the operating mode and sets the airflow, at least 15 %")
+
+    dump = request("GET", f"/api/diagnostics/config_entry/{entry_id}", token=token)[
+        "data"
+    ]["ventilation_module_registers"]
+    if dump["520"][str(VENTILATION_MODE)][11] != 215:
+        raise SystemExit(f"Diagnostics lack the ventilation module's registers: {dump}")
+    print("OK: diagnostics contain the ventilation module's registers")
+
+
 def check_sensor_detection(token: str, entry_id: str) -> None:
     room, strategy = ROOM_REGISTERS[2], STRATEGY_REGISTERS[2]
     write_sim(room, 200)
@@ -1807,6 +1866,7 @@ def main() -> None:
     check_status_counters(token, entry_id)
     check_dhw_bottom_sensor(token, entry_id)
     check_solar_module(token, entry_id)
+    check_ventilation_module(token, entry_id)
     check_sending(token, entry_id)
     check_reading_room_sensor(token, entry_id)
     check_sensor_detection(token, entry_id)

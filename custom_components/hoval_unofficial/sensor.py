@@ -19,6 +19,19 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
     BUFFER_MODULE_SENSOR_REGISTERS,
+    BUFFER_MODULE_STATUS_REGISTERS,
+    BUFFER_STATUS_MAP,
+    BUFFER_STATUS_OPTIONS,
+    BUFFER_STATUS_UNKNOWN,
+    DHW_STATUS_MAP,
+    DHW_STATUS_OPTIONS,
+    DHW_STATUS_REGISTER,
+    DHW_STATUS_UNKNOWN,
+    VENTILATION_STATUS_MAP,
+    VENTILATION_STATUS_OPTIONS,
+    VENTILATION_STATUS_UNKNOWN,
+    found_ventilation_modules,
+    ventilation_sensor_enabled,
     BUFFER_MODULE_TEMP_REGISTERS,
     BUFFER_SENSOR_REGISTER,
     COMPRESSOR_RUNTIME_COOLING_KEY,
@@ -76,7 +89,12 @@ from .const import (
     present_circuits,
 )
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
-from .entity import HovalEntity, buffer_module_device_info, solar_module_device_info
+from .entity import (
+    HovalEntity,
+    buffer_module_device_info,
+    solar_module_device_info,
+    ventilation_device_info,
+)
 from .raise_control import POLLED_KEYS, FlowSetpointRaiseControl
 from .room_temp import has_room_sensor
 
@@ -137,6 +155,33 @@ async def async_setup_entry(
         for unit_id in found_buffer_modules(entry.options)
         for reg, key in BUFFER_MODULE_SENSOR_REGISTERS[unit_id]
     )
+    entities.extend(
+        HovalEnumSensor(
+            coordinator,
+            entry,
+            BUFFER_MODULE_STATUS_REGISTERS[unit_id],
+            "buffer_status",
+            BUFFER_STATUS_MAP,
+            BUFFER_STATUS_OPTIONS,
+            BUFFER_STATUS_UNKNOWN,
+            device_info=buffer_module_device_info(hass, entry, unit_id),
+            entity_category=EntityCategory.DIAGNOSTIC,
+        )
+        for unit_id in found_buffer_modules(entry.options)
+    )
+    if dhw_present(entry.options):
+        entities.append(
+            HovalEnumSensor(
+                coordinator,
+                entry,
+                DHW_STATUS_REGISTER,
+                DHW_STATUS_REGISTER.key,
+                DHW_STATUS_MAP,
+                DHW_STATUS_OPTIONS,
+                DHW_STATUS_UNKNOWN,
+                entity_category=EntityCategory.DIAGNOSTIC,
+            )
+        )
     if dhw_bottom_sensor(entry.options):
         entities.append(
             register_sensor(coordinator, entry, DHW_BOTTOM_TEMP_REGISTER, enabled=True)
@@ -160,6 +205,34 @@ async def async_setup_entry(
         HovalSolarStatusSensor(coordinator, entry, number)
         for number in found_solar_parts(entry.options, SOLAR_COLLECTOR)
     )
+    # The sensors of each found ventilation module; a CO2 or VOC sensor
+    # without a plausible value is offered disabled.
+    for module in found_ventilation_modules(entry.options):
+        device_info = ventilation_device_info(hass, entry, module.unit_id)
+        entities.append(
+            HovalEnumSensor(
+                coordinator,
+                entry,
+                module.status_reg,
+                "ventilation_status",
+                VENTILATION_STATUS_MAP,
+                VENTILATION_STATUS_OPTIONS,
+                VENTILATION_STATUS_UNKNOWN,
+                device_info=device_info,
+                enabled=True,
+            )
+        )
+        entities.extend(
+            register_sensor(
+                coordinator,
+                entry,
+                sensor.reg,
+                enabled=ventilation_sensor_enabled(entry.options, sensor),
+                translation=(sensor.translation_key, {}),
+                device_info=device_info,
+            )
+            for sensor in module.sensors
+        )
     entities.append(HovalStatusSensor(coordinator, entry))
     entities.append(HovalControllerErrorSensor(coordinator, entry))
     entities.append(HovalSmartGridStatusSensor(coordinator, entry))
@@ -408,6 +481,53 @@ class HovalSolarStatusSensor(
         if raw_value is None:
             return None
         return SOLAR_STATUS_MAP.get(int(raw_value), SOLAR_STATUS_UNKNOWN)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        raw_value = self.coordinator.data.get(self._reg.key)
+        if raw_value is None:
+            return None
+        return {"raw_status_code": int(raw_value)}
+
+
+class HovalEnumSensor(HovalEntity, SensorEntity):
+    """A register with a list of codes, as a translated enum. Raw values
+    outside `value_map` are reported as `unknown`; the raw value is always
+    exposed as an attribute."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+
+    def __init__(
+        self,
+        coordinator: HovalModbusCoordinator,
+        entry: ConfigEntry,
+        reg: RegisterDef,
+        translation_key: str,
+        value_map: dict[int, str],
+        options: list[str],
+        unknown: str,
+        device_info: DeviceInfo | None = None,
+        entity_category: EntityCategory | None = None,
+        enabled: bool | None = None,
+    ) -> None:
+        super().__init__(coordinator, entry, context=[reg.key], device_info=device_info)
+        self._reg = reg
+        self._value_map = value_map
+        self._unknown = unknown
+        self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
+        self._attr_translation_key = translation_key
+        self._attr_options = options
+        self._attr_entity_category = entity_category
+        self._attr_entity_registry_enabled_default = (
+            reg.enabled_default if enabled is None else enabled
+        )
+
+    @property
+    def native_value(self) -> str | None:
+        raw_value = self.coordinator.data.get(self._reg.key)
+        if raw_value is None:
+            return None
+        return self._value_map.get(int(raw_value), self._unknown)
 
     @property
     def extra_state_attributes(self) -> dict[str, int] | None:

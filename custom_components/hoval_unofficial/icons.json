@@ -50,6 +50,33 @@
         }
       }
     },
+    "fan": {
+      "ventilation": {
+        "default": "mdi:fan",
+        "state": {
+          "off": "mdi:fan-off"
+        },
+        "state_attributes": {
+          "preset_mode": {
+            "default": "mdi:help-circle-outline",
+            "state": {
+              "week1": "mdi:numeric-1-circle-outline",
+              "week2": "mdi:numeric-2-circle-outline",
+              "constant": "mdi:fan",
+              "eco": "mdi:leaf"
+            }
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "circuit_pump": {
+        "default": "mdi:pump",
+        "state": {
+          "off": "mdi:pump-off"
+        }
+      }
+    },
     "number": {
       "cooling_flow_setpoint": {
         "default": "mdi:snowflake-thermometer"
@@ -95,6 +122,15 @@
       },
       "smart_grid_offset_buffer_cooling": {
         "default": "mdi:thermometer-plus"
+      },
+      "ventilation_humidity_setpoint": {
+        "default": "mdi:water-percent"
+      },
+      "ventilation_normal_modulation": {
+        "default": "mdi:fan-speed-3"
+      },
+      "ventilation_eco_modulation": {
+        "default": "mdi:fan-speed-1"
       }
     },
     "switch": {
@@ -225,6 +261,46 @@
           "fault": "mdi:alert-circle",
           "warning": "mdi:alert"
         }
+      },
+      "dhw_status": {
+        "default": "mdi:water-boiler",
+        "state": {
+          "switched_off": "mdi:water-boiler-off",
+          "fault": "mdi:alert-circle",
+          "warning": "mdi:alert",
+          "frost_protection": "mdi:snowflake-alert"
+        }
+      },
+      "buffer_status": {
+        "default": "mdi:storage-tank-outline"
+      },
+      "ventilation_status": {
+        "default": "mdi:hvac",
+        "state": {
+          "off": "mdi:hvac-off",
+          "fault": "mdi:alert-circle",
+          "frost_protection": "mdi:snowflake-alert",
+          "humidity_mode": "mdi:water-percent",
+          "voc_mode": "mdi:air-filter"
+        }
+      },
+      "ventilation_airflow_setpoint": {
+        "default": "mdi:fan"
+      },
+      "ventilation_airflow": {
+        "default": "mdi:fan"
+      },
+      "ventilation_voc_extract_air_percent": {
+        "default": "mdi:air-filter"
+      },
+      "ventilation_voc_outdoor_air_percent": {
+        "default": "mdi:air-filter"
+      },
+      "ventilation_co2_extract_air_percent": {
+        "default": "mdi:molecule-co2"
+      },
+      "ventilation_maintenance_remaining": {
+        "default": "mdi:wrench-clock"
       }
     },
     "select": {

@@ -33,8 +33,10 @@ from .const import (
     RegisterDef,
     RegisterType,
     BUFFER_MODULE_SENSOR_REGISTERS,
+    BUFFER_MODULE_STATUS_REGISTERS,
     SENSOR_REGISTERS,
     SOLAR_REGISTERS,
+    VENTILATION_REGISTERS,
     NUMBER_REGISTERS,
     DHW_REGISTERS,
     STATUS_REGISTERS,
@@ -55,7 +57,9 @@ ALL_REGISTERS: list[RegisterDef] = (
     + HEATING_CIRCUIT_REGISTERS
     + SMART_GRID_REGISTERS
     + [reg for regs in BUFFER_MODULE_SENSOR_REGISTERS.values() for reg, _ in regs]
+    + list(BUFFER_MODULE_STATUS_REGISTERS.values())
     + SOLAR_REGISTERS
+    + VENTILATION_REGISTERS
 )
 
 # Modbus allows at most 125 registers per read request.

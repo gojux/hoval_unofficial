@@ -492,6 +492,34 @@ DHW_BOTTOM_TEMP_REGISTER = RegisterDef(
     enabled_default=False,
 )
 
+# State of the hot water control ("Status Warmwasserregelung"), as a
+# translated diagnostic enum (see DHW_STATUS_MAP).
+DHW_STATUS_REGISTER = RegisterDef(
+    key="dhw_status",
+    name="Status hot water",
+    address=1504,
+    data_type="uint16",
+    enabled_default=False,
+)
+DHW_STATUS_UNKNOWN = "unknown"
+# Raw register value -> enum sensor state, as listed in Hoval's Modbus
+# guideline. Unlisted values fall back to DHW_STATUS_UNKNOWN.
+DHW_STATUS_MAP: dict[int, str] = {
+    0: "switched_off",
+    1: "normal_charging",
+    2: "comfort_charging",
+    3: "forced_reduction",
+    4: "forced_charging",
+    5: "fault",
+    6: "draw_off",
+    7: "warning",
+    8: "reduced_charging",
+    9: "frost_protection",
+    12: "smart_grid_preferred",
+    13: "smart_grid_forced_consumption",
+}
+DHW_STATUS_OPTIONS: list[str] = [*DHW_STATUS_MAP.values(), DHW_STATUS_UNKNOWN]
+
 # All DHW registers, polled together with SENSOR_REGISTERS/NUMBER_REGISTERS
 # by the coordinator.
 DHW_REGISTERS: list[RegisterDef] = [
@@ -501,6 +529,7 @@ DHW_REGISTERS: list[RegisterDef] = [
     DHW_ACTUAL_TARGET_TEMP_REGISTER,
     DHW_MODE_REGISTER,
     DHW_BOTTOM_TEMP_REGISTER,
+    DHW_STATUS_REGISTER,
 ]
 
 # Raw values expected in DHW_MODE_REGISTER. Adjust these to match your heat
@@ -1105,6 +1134,19 @@ CIRCUIT_FLOW_TEMP_REGISTERS: dict[str, RegisterDef] = {
     for number, hc in enumerate(HEATING_CIRCUITS, start=1)
 }
 
+# Whether a heating circuit's pump runs ("Pumpe", 0 = off, 1 = on), for a
+# binary sensor of each present circuit, disabled by default.
+CIRCUIT_PUMP_REGISTERS: dict[str, RegisterDef] = {
+    hc.key: RegisterDef(
+        key=f"pump_hc{number}",
+        name=f"Pump heating circuit {number}",
+        address=19705 + number,
+        data_type="uint16",
+        enabled_default=False,
+    )
+    for number, hc in enumerate(HEATING_CIRCUITS, start=1)
+}
+
 HEATING_CIRCUIT_REGISTERS = [
     reg
     for hc in HEATING_CIRCUITS
@@ -1125,6 +1167,7 @@ HEATING_CIRCUIT_REGISTERS = [
         hc.status_reg,
         hc.cooling_flow_setpoint_reg,
         hc.heating_constant_flow_reg,
+        CIRCUIT_PUMP_REGISTERS[hc.key],
     )
 ]
 
@@ -1403,6 +1446,34 @@ BUFFER_MODULE_SENSOR_REGISTERS: dict[int, tuple[tuple[RegisterDef, str], ...]] =
     )
     for unit_id, (top, bottom) in BUFFER_MODULE_TEMP_REGISTERS.items()
 }
+# The state of a found buffer module's control ("Status Puffer", datapoint
+# 23082), by UnitId, as a translated diagnostic enum (see BUFFER_STATUS_MAP).
+BUFFER_MODULE_STATUS_REGISTERS: dict[int, RegisterDef] = {
+    unit_id: RegisterDef(
+        key=f"buffer_module_status_{unit_id}",
+        name=f"Buffer module {unit_id} status",
+        address=top.address - 2,
+        data_type="uint16",
+        enabled_default=False,
+    )
+    for unit_id, (top, _) in BUFFER_MODULE_TEMP_REGISTERS.items()
+}
+BUFFER_STATUS_UNKNOWN = "unknown"
+# Raw register value -> enum sensor state. Hoval lists the codes for the
+# charging and for the discharging control, with different texts for 2 and
+# 3; the states here hold for both.
+BUFFER_STATUS_MAP: dict[int, str] = {
+    0: "no_demand",
+    1: "demand_temperature_low",
+    2: "demand_setpoint_not_reached",
+    3: "demand_switching_delay",
+    4: "setpoint_reached",
+    6: "forced_energy",
+    7: "skimming",
+    8: "smart_grid_preferred",
+    9: "smart_grid_forced_consumption",
+}
+BUFFER_STATUS_OPTIONS: list[str] = [*BUFFER_STATUS_MAP.values(), BUFFER_STATUS_UNKNOWN]
 # Options storage key for whether any buffer module was found, read when the
 # integration starts (if not stored yet) and whenever the experimental
 # functions are opened; buffer_module_key() for each module and
@@ -1740,6 +1811,290 @@ def solar_translation(
     tells the collector's or storage tank's number if there are several."""
     several = len(found_solar_parts(options, part)) > 1
     return translation_key, {"number": f" {number}" if several else ""}
+
+
+# --------------------------------------------------------------------------
+# VENTILATION MODULES (HV, HomeVent)
+#
+# Up to 16 ventilation modules (HV, UnitId 513-528). Each has a block of 13
+# registers for its ventilation (from 23531 for UnitId 513, 13 further on for
+# each following one) and a block of 13 with maintenance and air quality
+# values (from 28843, likewise). Which UnitId a ventilation unit has depends
+# on the installation, so all of them are looked for. Without the module, the
+# controller answers its registers with an error code.
+# --------------------------------------------------------------------------
+
+VENTILATION_UNIT_IDS: tuple[int, ...] = tuple(range(513, 529))
+VENTILATION_BLOCK_SIZE = 13
+_VENTILATION_BLOCK_START = 23531
+_VENTILATION_AIR_QUALITY_BLOCK_START = 28843
+
+# "Betriebswahl Lüftung": the operating modes, as presets of the fan entity.
+VENTILATION_MODE_STANDBY = 0
+VENTILATION_MODE_CONSTANT = 4
+VENTILATION_MODE_ECO = 5
+VENTILATION_MODE_TO_PRESET: dict[int, str] = {
+    1: "week1",
+    2: "week2",
+    VENTILATION_MODE_CONSTANT: "constant",
+    VENTILATION_MODE_ECO: "eco",
+}
+VENTILATION_PRESET_TO_MODE: dict[str, int] = {
+    preset: mode for mode, preset in VENTILATION_MODE_TO_PRESET.items()
+}
+VENTILATION_PRESETS: list[str] = list(VENTILATION_MODE_TO_PRESET.values())
+# The program switched to when the fan is turned on without one, if none was
+# active before.
+VENTILATION_DEFAULT_PRESET = "week1"
+# The lowest airflow the controller takes (15-100 %).
+VENTILATION_MODULATION_MIN = 15
+
+# A CO2 or VOC sensor (ppm) not every ventilation unit has: a value in this
+# range shows that it is fitted.
+VENTILATION_AIR_QUALITY_RANGE = (1.0, 10000.0)
+
+VENTILATION_STATUS_UNKNOWN = "unknown"
+# "Status Lüftungsregelung": raw register value -> enum sensor state.
+# Unlisted values fall back to VENTILATION_STATUS_UNKNOWN.
+VENTILATION_STATUS_MAP: dict[int, str] = {
+    0: "off",
+    1: "normal",
+    2: "voc_mode",
+    3: "humidity_mode",
+    4: "frost_protection",
+    5: "coolvent",
+    6: "fault",
+    7: "summer_humidity",
+    8: "switch_off_delay",
+}
+VENTILATION_STATUS_OPTIONS: list[str] = [
+    *VENTILATION_STATUS_MAP.values(),
+    VENTILATION_STATUS_UNKNOWN,
+]
+
+
+@dataclass(frozen=True)
+class VentilationSensor:
+    """A sensor of a ventilation module."""
+
+    reg: RegisterDef
+    translation_key: str
+    # For a sensor not every ventilation unit has (CO2, VOC): the values that
+    # show it is fitted. Looked for when the module is (CONF_VENTILATION_SENSORS).
+    plausible_range: tuple[float, float] | None = None
+    # Whether the entity is enabled when first created; a sensor with a
+    # plausible_range only if it was found as well.
+    enabled: bool = True
+
+
+@dataclass(frozen=True)
+class VentilationModule:
+    """The registers of a ventilation module (HV), by its UnitId."""
+
+    unit_id: int
+    # First register of the module's two blocks (VENTILATION_BLOCK_SIZE
+    # each): its ventilation, and its maintenance and air quality values.
+    block_address: int
+    air_quality_block_address: int
+    # Operating mode ("Betriebswahl Lüftung", see VENTILATION_MODE_TO_PRESET).
+    mode_reg: RegisterDef
+    # Airflow in the modes "Constant" and "Eco" ("Normal-/Spar-
+    # Lüftungsmodulation", 15-100 %).
+    normal_modulation_reg: RegisterDef
+    eco_modulation_reg: RegisterDef
+    # Highest relative humidity ("Feuchte Sollwert", 30-65 %).
+    humidity_setpoint_reg: RegisterDef
+    status_reg: RegisterDef
+    # The extract air temperature: a plausible value means the module is
+    # there.
+    probe_reg: RegisterDef
+    sensors: tuple[VentilationSensor, ...]
+
+    @property
+    def registers(self) -> list[RegisterDef]:
+        return [
+            self.mode_reg,
+            self.normal_modulation_reg,
+            self.eco_modulation_reg,
+            self.humidity_setpoint_reg,
+            self.status_reg,
+            *(sensor.reg for sensor in self.sensors),
+        ]
+
+
+def _ventilation_module(unit_id: int) -> VentilationModule:
+    index = VENTILATION_UNIT_IDS.index(unit_id)
+    block = _VENTILATION_BLOCK_START + index * VENTILATION_BLOCK_SIZE
+    air_quality = _VENTILATION_AIR_QUALITY_BLOCK_START + index * VENTILATION_BLOCK_SIZE
+
+    # Not enabled by default, so the first refresh doesn't read them on
+    # installations without the module.
+    def reg(key: str, address: int, **register: Any) -> RegisterDef:
+        return RegisterDef(
+            key=f"{key}_{unit_id}",
+            name=f"{key} {unit_id}",
+            address=address,
+            data_type=register.pop("data_type", "uint16"),
+            enabled_default=False,
+            **register,
+        )
+
+    def sensor(
+        key: str,
+        address: int,
+        enabled: bool = True,
+        plausible_range: tuple[float, float] | None = None,
+        **register: Any,
+    ) -> VentilationSensor:
+        return VentilationSensor(reg(key, address, **register), key, plausible_range, enabled)
+
+    def percent(key: str, address: int, enabled: bool = True) -> VentilationSensor:
+        return sensor(key, address, enabled, unit="%", precision=0)
+
+    def temperature(key: str, address: int) -> VentilationSensor:
+        return sensor(
+            key,
+            address,
+            data_type="int16",
+            scale=0.1,
+            precision=1,
+            unit="°C",
+            device_class="temperature",
+            measured_temp=True,
+        )
+
+    def ppm(key: str, address: int, device_class: str, **register: Any) -> VentilationSensor:
+        return sensor(
+            key,
+            address,
+            plausible_range=VENTILATION_AIR_QUALITY_RANGE,
+            unit="ppm",
+            device_class=device_class,
+            precision=0,
+            **register,
+        )
+
+    def setting(key: str, address: int, minimum: float, maximum: float) -> RegisterDef:
+        return reg(
+            key, address, unit="%", min_value=minimum, max_value=maximum, step=1, writable=True
+        )
+
+    extract_air_temp = temperature("ventilation_extract_air_temp", block + 11)
+    return VentilationModule(
+        unit_id=unit_id,
+        block_address=block,
+        air_quality_block_address=air_quality,
+        mode_reg=reg("ventilation_mode", block),
+        normal_modulation_reg=setting(
+            "ventilation_normal_modulation", block + 1, VENTILATION_MODULATION_MIN, 100
+        ),
+        eco_modulation_reg=setting(
+            "ventilation_eco_modulation", block + 2, VENTILATION_MODULATION_MIN, 100
+        ),
+        humidity_setpoint_reg=setting("ventilation_humidity_setpoint", block + 4, 30, 65),
+        status_reg=reg("ventilation_status", block + 9),
+        probe_reg=extract_air_temp.reg,
+        sensors=(
+            percent("ventilation_airflow_setpoint", block + 3),
+            # "Ventilator Fortluft soll", the airflow the unit runs with.
+            percent("ventilation_airflow", block + 12),
+            sensor(
+                "ventilation_extract_air_humidity",
+                block + 5,
+                unit="%",
+                device_class="humidity",
+                precision=0,
+            ),
+            temperature("ventilation_outdoor_air_temp", block + 10),
+            extract_air_temp,
+            percent("ventilation_voc_extract_air_percent", block + 6, enabled=False),
+            percent("ventilation_voc_outdoor_air_percent", block + 7, enabled=False),
+            percent("ventilation_co2_extract_air_percent", air_quality + 6, enabled=False),
+            ppm("ventilation_co2_extract_air", air_quality + 7, "carbon_dioxide"),
+            ppm(
+                "ventilation_voc_extract_air",
+                air_quality + 8,
+                "volatile_organic_compounds_parts",
+            ),
+            ppm(
+                "ventilation_voc_outdoor_air",
+                air_quality + 9,
+                "volatile_organic_compounds_parts",
+                data_type="int16",
+            ),
+            # In weeks on the controller, shown in days.
+            sensor(
+                "ventilation_maintenance_remaining",
+                air_quality + 3,
+                enabled=False,
+                data_type="int32",
+                scale=7,
+                precision=0,
+                unit="d",
+                device_class="duration",
+                state_class=None,
+                diagnostic=True,
+            ),
+        ),
+    )
+
+
+VENTILATION_MODULES: dict[int, VentilationModule] = {
+    unit_id: _ventilation_module(unit_id) for unit_id in VENTILATION_UNIT_IDS
+}
+VENTILATION_REGISTERS: list[RegisterDef] = [
+    reg for module in VENTILATION_MODULES.values() for reg in module.registers
+]
+
+# Options storage keys: the UnitIds of the ventilation modules found, and the
+# keys of their CO2 and VOC sensors that showed a plausible value. Both are
+# read when the integration starts (if not stored yet) and whenever the
+# experimental functions are opened.
+CONF_VENTILATION_MODULES = "ventilation_modules"
+CONF_VENTILATION_SENSORS = "ventilation_sensors"
+
+
+def ventilation_module_key(unit_id: int) -> str:
+    """The module of a ventilation unit, in its device identifier."""
+    return f"ventilation_module_{unit_id}"
+
+
+def found_ventilation_modules(options: Mapping[str, Any]) -> list[VentilationModule]:
+    """The ventilation modules found."""
+    return [
+        VENTILATION_MODULES[unit_id]
+        for unit_id in options.get(CONF_VENTILATION_MODULES, ())
+        if unit_id in VENTILATION_MODULES
+    ]
+
+
+def ventilation_device_placeholders(
+    options: Mapping[str, Any], unit_id: int
+) -> dict[str, str]:
+    """Placeholders of a ventilation module's device name: its number among
+    the modules found, only if there are several."""
+    found = [module.unit_id for module in found_ventilation_modules(options)]
+    if len(found) > 1 and unit_id in found:
+        return {"number": f" {found.index(unit_id) + 1}"}
+    return {"number": ""}
+
+
+def ventilation_sensor_plausible(sensor: VentilationSensor, value: float | None) -> bool:
+    """Whether an optional sensor of a ventilation unit is fitted: its
+    register shows a value within the sensor's range."""
+    return (
+        sensor.plausible_range is not None
+        and value is not None
+        and sensor.plausible_range[0] <= value <= sensor.plausible_range[1]
+    )
+
+
+def ventilation_sensor_enabled(options: Mapping[str, Any], sensor: VentilationSensor) -> bool:
+    """Whether a ventilation sensor's entity is enabled when first created."""
+    return sensor.enabled and (
+        sensor.plausible_range is None
+        or sensor.reg.key in options.get(CONF_VENTILATION_SENSORS, ())
+    )
 
 
 def flow_setpoint_raise_offered(options: Mapping[str, Any], hc: HeatingCircuit) -> bool:

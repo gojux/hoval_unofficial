@@ -95,6 +95,10 @@ Only the WFA200 has energy meters and reports defrosting, see
   solar module, where the integration finds them. See
   [Buffer sensors](docs/guide/entities.md#buffer-sensors) and
   [Solar module](docs/guide/entities.md#solar-module).
+- **Ventilation (HomeVent)** — a `fan` entity with the ventilation's
+  operating modes and airflow, its sensors and settings, for each
+  ventilation unit the integration finds. See
+  [Ventilation](docs/guide/entities.md#ventilation).
 - **Smart Grid control** — entities to drive the controller's Smart Grid
   ("preferred operation") function, disabled by default. See
   [Using Smart Grid control](docs/guide/entities.md#using-smart-grid-control).
@@ -183,7 +187,7 @@ reset, see [Removal](docs/guide/configuration.md#removal).
 ## Documentation
 
 - [Entities and data updates](docs/guide/entities.md) — all sensors,
-  buffer and solar module, domestic hot water, Smart Grid control, and how
+  buffer and solar module, ventilation, domestic hot water, Smart Grid control, and how
   the data is polled.
 - [Using the heating circuits](docs/guide/heating-circuits.md) — control
   strategies, modes and presets, room temperature source, cooling.

@@ -14,6 +14,8 @@ from .const import (
     SOLAR_MODULE_DEVICE,
     buffer_module_device_translation,
     buffer_module_key,
+    ventilation_device_placeholders,
+    ventilation_module_key,
 )
 from .coordinator import HovalModbusCoordinator
 
@@ -63,15 +65,16 @@ def module_device_info(
     module: str,
     translation_key: str,
     model: str,
+    placeholders: dict[str, str] | None = None,
 ) -> DeviceInfo:
     """The device of a module with its own UnitId on the controller's bus,
     such as a buffer or solar module, connected through the controller. It
     is named after the installation and the module, e.g. "<entry title>
-    Solar module"."""
+    Solar module", with further `placeholders` of its translation."""
     return DeviceInfo(
         identifiers={(DOMAIN, module_device_identifier(entry, module))},
         translation_key=translation_key,
-        translation_placeholders={"installation": entry.title},
+        translation_placeholders={"installation": entry.title, **(placeholders or {})},
         manufacturer=MANUFACTURER,
         model=model,
         via_device_id=installation_device_id(hass, entry),
@@ -95,6 +98,21 @@ def solar_module_device_info(hass: HomeAssistant, entry: ConfigEntry) -> DeviceI
     """The device of the solar module (SOL)."""
     return module_device_info(
         hass, entry, SOLAR_MODULE_DEVICE, SOLAR_MODULE_DEVICE, "Solar module (SOL)"
+    )
+
+
+def ventilation_device_info(
+    hass: HomeAssistant, entry: ConfigEntry, unit_id: int
+) -> DeviceInfo:
+    """The device of a ventilation module (HV, HomeVent), by its UnitId;
+    numbered if there are several."""
+    return module_device_info(
+        hass,
+        entry,
+        ventilation_module_key(unit_id),
+        "ventilation",
+        "Ventilation module (HV)",
+        ventilation_device_placeholders(entry.options, unit_id),
     )
 
 

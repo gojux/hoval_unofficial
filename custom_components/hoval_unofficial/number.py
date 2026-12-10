@@ -41,10 +41,11 @@ from .const import (
     cooling_supported_key,
     flow_setpoint_raise_bounds,
     flow_setpoint_raise_offered,
+    found_ventilation_modules,
 )
 from .constant_control import ConstantFlowControl
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
-from .entity import HovalEntity, buffer_module_device_info
+from .entity import HovalEntity, buffer_module_device_info, ventilation_device_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -116,6 +117,26 @@ async def async_setup_entry(
         for hc, reg in zip(HEATING_CIRCUITS, FLOW_SETPOINT_RAISE_REGISTERS)
         if flow_setpoint_raise_offered(options, hc)
     )
+    # The ventilation modules' settings. The airflows of "Constant" and "Eco"
+    # are set through the fan entity while the mode is active, so their
+    # numbers are offered disabled.
+    for module in found_ventilation_modules(options):
+        device_info = ventilation_device_info(hass, entry, module.unit_id)
+        entities.extend(
+            HovalNumber(
+                coordinator,
+                entry,
+                reg,
+                enabled=enabled,
+                translation=(reg.key.removesuffix(f"_{module.unit_id}"), {}),
+                device_info=device_info,
+            )
+            for reg, enabled in (
+                (module.humidity_setpoint_reg, True),
+                (module.normal_modulation_reg, False),
+                (module.eco_modulation_reg, False),
+            )
+        )
     for control in coordinator.constant_controls.values():
         entities.append(HovalConstantFlowNumber(coordinator, entry, control, False))
         if control.cooling_offered:
