@@ -1410,7 +1410,7 @@ BUFFER_MODULE_SENSOR_REGISTERS: dict[int, tuple[tuple[RegisterDef, str], ...]] =
 CONF_BUFFER_MODULE = "buffer_module"
 # With both modules, the heat pump has a separate heating and cooling buffer
 # (Hoval): the heating buffer in module 143, the cooling buffer in 142. Their
-# entities are named after it, see buffer_module_translation().
+# devices are named after it, see buffer_module_device_translation().
 BUFFER_MODULE_ROLES: dict[int, str] = {142: "cooling_buffer", 143: "heating_buffer"}
 
 
@@ -1434,15 +1434,12 @@ def found_buffer_modules(options: Mapping[str, Any]) -> list[int]:
     ]
 
 
-def buffer_module_translation(
-    options: Mapping[str, Any], unit_id: int, translation_key: str
-) -> tuple[str, dict[str, str]]:
-    """Translation key and placeholders of a buffer module's entity, e.g.
-    "buffer_top". With both modules found, "buffer" becomes the module's role
-    from BUFFER_MODULE_ROLES, e.g. "heating_buffer_top"."""
+def buffer_module_device_translation(options: Mapping[str, Any], unit_id: int) -> str:
+    """Translation key of a buffer module's device: "buffer", or with both
+    modules found the module's role from BUFFER_MODULE_ROLES."""
     if len(found_buffer_modules(options)) > 1:
-        return translation_key.replace("buffer", BUFFER_MODULE_ROLES[unit_id], 1), {}
-    return translation_key, {}
+        return BUFFER_MODULE_ROLES[unit_id]
+    return "buffer"
 
 
 def temp_sensor_plausible(value: float | None) -> bool:
@@ -1681,6 +1678,9 @@ SOLAR_REGISTERS: list[RegisterDef] = [
 # read when the integration starts (if not stored yet) and whenever the
 # experimental functions are opened.
 CONF_SOLAR_MODULE = "solar_module"
+# The solar module's device, in the device identifier and as the device's
+# translation key.
+SOLAR_MODULE_DEVICE = "solar_module"
 CONF_SOLAR_SENSORS = "solar_sensors"
 # The module is there if either of these sensors is found: the first
 # collector's and the first storage tank's bottom one.

@@ -69,27 +69,37 @@ attribute is `true` until the next poll reads it back from the controller. If
 the controller doesn't report it within 90 seconds, the value it reports is
 shown again.
 
+## Devices
+
+The integration's entities belong to the device of the controller, named
+as you named the integration. A module with its own address on the
+controller's bus gets a device of its own, connected through the
+controller's: each buffer module (**… Buffer**) and the solar module
+(**… Solar module**). A module's device that is no longer found can be
+deleted on its device page, with its entities; once none of its entities
+is left, it is removed on its own.
+
 ## Buffer sensors
 
 Which buffer sensors there are depends on the installation:
 
 - **Buffer temperature WPF** — the heat pump's own buffer sensor.
-- **Buffer temperature top / bottom** and **Buffer setpoint** — the two
-  buffer sensors and the setpoint of a buffer module (PS, UnitId 142 or
-  143).
+- **Temperature top / bottom** and **Setpoint** — the two buffer sensors
+  and the setpoint of a buffer module (PS, UnitId 142 or 143), on the
+  module's device **… Buffer**, together with its Smart Grid offsets.
 
 Each only if the integration finds it: when it is set up and whenever the
 experimental functions are opened. A buffer sensor of a found module that
 shows no value (e.g. a heating buffer with only the top sensor) is created
 disabled, so you can still enable it. With both buffer modules, the heat
 pump has a separate heating buffer (143) and cooling buffer (142), and the
-entities are named **Heating buffer …** and **Cooling buffer …**.
+devices are named **… Heating buffer** and **… Cooling buffer**.
 
 ## Solar module
 
 For an installation with a solar thermal system on a TopTronic E solar
 module (SOL, the first one, UnitId 65), the integration shows the module's
-values as sensors:
+values as sensors on the module's device **… Solar module**:
 
 - per **collector** (up to two): its temperature, flow, return and target
   temperature, current power, total and partial yield, the solar pump's
@@ -102,7 +112,7 @@ The integration looks for the module when it is set up and whenever the
 experimental functions are opened; without one, there are no solar
 entities. The first collector and storage tank always get their sensors; a
 further one only if one of its temperature sensors shows a value, and the
-entities are then numbered (**Solar collector 2 …**). A temperature sensor
+entities are then numbered (**Collector 2 …**). A temperature sensor
 that shows no value is created disabled, so you can still enable it, and
 so is the partial yield.
 
@@ -148,8 +158,8 @@ effect:
 
 - heating circuits 1–3 and DHW: always;
 - cooling of heating circuit 1–3: always (every strategy can cool);
-- buffer heating / cooling: per buffer module (PS, UnitId 142 or 143), only
-  while that module is found; with a separate heating and cooling buffer,
+- buffer heating / cooling: per buffer module (PS, UnitId 142 or 143), on
+  the module's device, only while that module is found; with a separate heating and cooling buffer,
   for both.
 
 Set **Smart Grid control** back to **Normal operation** to return to normal

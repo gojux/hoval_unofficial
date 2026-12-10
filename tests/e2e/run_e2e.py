@@ -909,6 +909,42 @@ def check_dhw_bottom_sensor(token: str, entry_id: str) -> None:
     print("OK: the hot water bottom sensor is found when the installation options are saved")
 
 
+def entry_devices(token: str, entry_id: str) -> list[dict]:
+    return [
+        device
+        for device in ws_command(token, {"type": "config/device_registry/list"})["result"]
+        if device.get("config_entry_id") == entry_id
+        or entry_id in device.get("config_entries", ())
+    ]
+
+
+def entry_device(token: str, entry_id: str, module: str | None = None) -> dict | None:
+    """The installation's device, or a module's (e.g. "solar_module")."""
+    identifier = entry_id if module is None else f"{entry_id}_{module}"
+    return next(
+        (
+            device
+            for device in entry_devices(token, entry_id)
+            if ["hoval_unofficial", identifier] in device["identifiers"]
+        ),
+        None,
+    )
+
+
+def check_module_device(token: str, entry_id: str, module: str, name: str) -> dict:
+    """A module's device is named after the installation and the module and
+    connected through the installation's device."""
+    device = entry_device(token, entry_id, module)
+    installation = entry_device(token, entry_id)
+    if device is None or installation is None:
+        raise SystemExit(f"The device of {module} or of the installation is missing")
+    if device["name"] != f"{ENTRY_NAME} {name}":
+        raise SystemExit(f"The device of {module} is named {device['name']!r}")
+    if device["via_device_id"] != installation["id"]:
+        raise SystemExit(f"The device of {module} isn't connected through the installation")
+    return device
+
+
 def check_solar_module(token: str, entry_id: str) -> None:
     """The solar module's registers read 0 on the simulator, so no module
     is found; it is found when the experimental functions are saved."""
@@ -953,19 +989,22 @@ def check_solar_module(token: str, entry_id: str) -> None:
     write_sim(SOLAR_STATUS, 1)
     write_sim(SOLAR_FLOW_RATE, 345)
     submit_form(token, open_options_step(token, entry_id, "experimental"), {})
-    collector = "_pump_solar_collector_temperature"
+    collector = "_solar_module_collector_temperature"
     wait_for_attribute(token, collector, reads(85.3))
-    wait_for_attribute(token, "_solar_storage_tank_temperature_bottom", reads(41.2))
-    wait_for_attribute(token, "_solar_collector_power", reads(2.7))
-    wait_for_attribute(token, "_solar_collector_total_yield", reads(70000))
+    wait_for_attribute(token, "_solar_module_storage_tank_temperature_bottom", reads(41.2))
+    wait_for_attribute(token, "_solar_module_collector_power", reads(2.7))
+    wait_for_attribute(token, "_solar_module_collector_total_yield", reads(70000))
     wait_for_attribute(token, "_solar_circuit_flow_rate", reads(3.45))
     wait_for_attribute(token, "_solar_control_status", lambda s: s["state"] == "charging")
     ids = entity_ids()
-    for disabled in ("_solar_storage_tank_temperature_top", "_solar_collector_partial_yield"):
+    for disabled in (
+        "_solar_module_storage_tank_temperature_top",
+        "_solar_module_collector_partial_yield",
+    ):
         if any(i.endswith(disabled) for i in ids):
             raise SystemExit(f"{disabled} is enabled")
     registered = [entity["entity_id"] for entity in registered_solar_entities()]
-    if not any(i.endswith("_solar_storage_tank_temperature_top") for i in registered):
+    if not any(i.endswith("_solar_module_storage_tank_temperature_top") for i in registered):
         raise SystemExit("A solar sensor without a value isn't offered disabled")
     if any("_2_" in i for i in registered):
         raise SystemExit(f"A second collector or storage tank has entities: {registered}")
@@ -976,16 +1015,26 @@ def check_solar_module(token: str, entry_id: str) -> None:
         raise SystemExit(f"Diagnostics lack the solar module's registers: {dump}")
     print("OK: the solar module is found and its sensors are shown")
 
+    device = check_module_device(token, entry_id, "solar_module", "Solar module")
+    elsewhere = [
+        entity["entity_id"]
+        for entity in registered_solar_entities()
+        if entity["device_id"] != device["id"]
+    ]
+    if elsewhere:
+        raise SystemExit(f"Solar entities outside the solar module's device: {elsewhere}")
+    print("OK: the solar module is a device of its own, connected through the controller")
+
     # A second collector is numbered, and so is the first one then.
     write_sim(SOLAR_COLLECTOR_2_TEMP, 601)
     submit_form(token, open_options_step(token, entry_id, "experimental"), {})
-    wait_for_attribute(token, "_solar_collector_2_temperature", reads(60.1))
+    wait_for_attribute(token, "_solar_module_collector_2_temperature", reads(60.1))
     name = wait_for_attribute(
         token,
         collector,
         lambda s: s["attributes"].get("friendly_name", "").endswith("1 temperature"),
     )["attributes"]["friendly_name"]
-    if not name.endswith("Solar collector 1 temperature"):
+    if not name.endswith("Solar module Collector 1 temperature"):
         raise SystemExit(f"The first of two collectors isn't numbered: {name}")
     if sorted(options().get("solar_sensors", [])) != [
         "solar_collector_temp_1",
@@ -1406,9 +1455,10 @@ def check_flow_setpoint_raise(token: str, entry_id: str) -> None:
     wait_for_attribute(token, BUFFER_MODULE_SENSOR_BOTTOM, lambda s: s["state"] == "30.1")
     wait_for_attribute(token, "_pump_buffer_setpoint", lambda s: s["state"] == "50.0")
     name = entity_state(token, BUFFER_MODULE_SENSOR)["attributes"].get("friendly_name", "")
-    if not name.endswith("Buffer temperature top"):
+    if not name.endswith("Buffer Temperature top"):
         raise SystemExit(f"A single buffer module isn't named plainly: {name}")
-    print("OK: the buffer module's temperatures and setpoint are shown")
+    check_module_device(token, entry_id, "buffer_module_142", "Buffer")
+    print("OK: the buffer module's temperatures and setpoint are shown on its device")
 
     # Separate heating buffer (module 143, top sensor only) and cooling buffer
     # (module 142, bottom sensor only).
@@ -1422,8 +1472,10 @@ def check_flow_setpoint_raise(token: str, entry_id: str) -> None:
     name = entity_state(token, BUFFER_MODULE_SENSOR_BOTTOM)["attributes"].get(
         "friendly_name", ""
     )
-    if not name.endswith("Cooling buffer temperature bottom"):
+    if not name.endswith("Cooling buffer Temperature bottom"):
         raise SystemExit(f"Module 142 isn't named as the cooling buffer: {name}")
+    check_module_device(token, entry_id, "buffer_module_142", "Cooling buffer")
+    check_module_device(token, entry_id, "buffer_module_143", "Heating buffer")
     states = request("GET", "/api/states", token=token)
     if any(s["entity_id"].endswith("_heating_buffer_temperature_bottom") for s in states):
         raise SystemExit("A buffer sensor without a value is enabled")
@@ -1447,8 +1499,48 @@ def check_flow_setpoint_raise(token: str, entry_id: str) -> None:
     # Kept like other enabled entities that are no longer provided.
     wait_for_attribute(token, BUFFER_MODULE_SENSOR, lambda s: s["state"] == "unavailable")
     print("OK: without the buffer module, its sensor is unavailable")
+    check_stale_module_devices(token, entry_id)
     wait_for_attribute(token, number, lambda s: s["state"] == "0.5")
     write_sim(FLOW_SETPOINT_RAISE_HC1, 13)
+
+
+def check_stale_module_devices(token: str, entry_id: str) -> None:
+    """The device of a module no longer found can be deleted with its
+    entities; once it has no entities left, it is removed on its own. The
+    installation's device can't be deleted."""
+
+    def remove(device: dict) -> dict:
+        return ws_command(
+            token,
+            {"type": "config/device_registry/remove", "device_id": device["id"]},
+        )
+
+    if remove(entry_device(token, entry_id)).get("success"):
+        raise SystemExit("The installation's device could be deleted")
+    heating_buffer = entry_device(token, entry_id, "buffer_module_143")
+    if not remove(heating_buffer).get("success"):
+        raise SystemExit("The device of a buffer module no longer found can't be deleted")
+    registry = ws_command(token, {"type": "config/entity_registry/list"})["result"]
+    if any(e["device_id"] == heating_buffer["id"] for e in registry):
+        raise SystemExit("The entities of a deleted module device are left")
+    print("OK: the device of a module no longer found can be deleted, the controller's can't")
+
+    cooling_buffer = entry_device(token, entry_id, "buffer_module_142")
+    for entity in registry:
+        if entity["device_id"] == cooling_buffer["id"] and not entity["disabled_by"]:
+            ws_command(
+                token,
+                {
+                    "type": "config/entity_registry/update",
+                    "entity_id": entity["entity_id"],
+                    "disabled_by": "user",
+                },
+            )
+    request("POST", f"/api/config/config_entries/entry/{entry_id}/reload", token=token)
+    wait_until_polling(token)
+    if entry_device(token, entry_id, "buffer_module_142") is not None:
+        raise SystemExit("The device of a module no longer found is left without entities")
+    print("OK: the device of a module no longer found is removed with its last entity")
 
 
 def set_experimental(token: str, entry_id: str, **functions: bool) -> None:

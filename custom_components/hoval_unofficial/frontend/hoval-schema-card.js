@@ -377,12 +377,15 @@ class HovalSchemaCard extends HTMLElement {
     return this._hass.formatEntityState ? this._hass.formatEntityState(st) : st.state;
   }
 
-  // An entity's name without its device's name in front.
+  // An entity's name without the installation's name in front; a module's
+  // entity (e.g. a buffer module's) keeps the module's name.
   _entityName(entityId) {
     const name = this._hass.states[entityId].attributes.friendly_name || entityId;
     const entry = this._hass.entities && this._hass.entities[entityId];
-    const device = entry && entry.device_id && this._hass.devices && this._hass.devices[entry.device_id];
-    const deviceName = device && (device.name_by_user || device.name);
+    const devices = this._hass.devices || {};
+    const device = entry && entry.device_id && devices[entry.device_id];
+    const installation = (device && device.via_device_id && devices[device.via_device_id]) || device;
+    const deviceName = installation && (installation.name_by_user || installation.name);
     return deviceName && name.startsWith(`${deviceName} `) ? name.slice(deviceName.length + 1) : name;
   }
 

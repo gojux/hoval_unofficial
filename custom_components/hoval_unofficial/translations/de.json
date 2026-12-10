@@ -144,6 +144,20 @@
       "cannot_read": "Die Werte konnten nicht von der Steuerung gelesen werden."
     }
   },
+  "device": {
+    "solar_module": {
+      "name": "{installation} Solarmodul"
+    },
+    "buffer": {
+      "name": "{installation} Puffer"
+    },
+    "heating_buffer": {
+      "name": "{installation} Heizpuffer"
+    },
+    "cooling_buffer": {
+      "name": "{installation} Kühlpuffer"
+    }
+  },
   "entity": {
     "water_heater": {
       "dhw": {
@@ -252,10 +266,10 @@
         "name": "Smart Grid Offset Warmwasser"
       },
       "smart_grid_offset_buffer_heating": {
-        "name": "Smart Grid Offset Puffer Heizen"
+        "name": "Smart Grid Offset Heizen"
       },
       "smart_grid_offset_buffer_cooling": {
-        "name": "Smart Grid Offset Puffer Kühlen"
+        "name": "Smart Grid Offset Kühlen"
       },
       "cooling_flow_setpoint": {
         "name": "Vorlauf Soll Kühlen Heizkreis {circuit}"
@@ -265,18 +279,6 @@
       },
       "constant_cooling_flow": {
         "name": "Vorlauf-Soll Konstant Kühlen Heizkreis {circuit}"
-      },
-      "smart_grid_offset_heating_buffer_heating": {
-        "name": "Smart Grid Offset Heizpuffer Heizen"
-      },
-      "smart_grid_offset_heating_buffer_cooling": {
-        "name": "Smart Grid Offset Heizpuffer Kühlen"
-      },
-      "smart_grid_offset_cooling_buffer_heating": {
-        "name": "Smart Grid Offset Kühlpuffer Heizen"
-      },
-      "smart_grid_offset_cooling_buffer_cooling": {
-        "name": "Smart Grid Offset Kühlpuffer Kühlen"
       }
     },
     "sensor": {
@@ -660,31 +662,13 @@
         "name": "Mischer Heizkreis 3"
       },
       "buffer_top": {
-        "name": "Puffertemperatur oben"
+        "name": "Temperatur oben"
       },
       "buffer_bottom": {
-        "name": "Puffertemperatur unten"
+        "name": "Temperatur unten"
       },
       "buffer_setpoint": {
-        "name": "Puffer-Soll"
-      },
-      "heating_buffer_top": {
-        "name": "Heizpuffertemperatur oben"
-      },
-      "heating_buffer_bottom": {
-        "name": "Heizpuffertemperatur unten"
-      },
-      "heating_buffer_setpoint": {
-        "name": "Heizpuffer-Soll"
-      },
-      "cooling_buffer_top": {
-        "name": "Kühlpuffertemperatur oben"
-      },
-      "cooling_buffer_bottom": {
-        "name": "Kühlpuffertemperatur unten"
-      },
-      "cooling_buffer_setpoint": {
-        "name": "Kühlpuffer-Soll"
+        "name": "Sollwert"
       },
       "solar_collector_temp": {
         "name": "Kollektortemperatur{number}"
@@ -717,13 +701,13 @@
         "name": "Volumenstrom Solarkreis{number}"
       },
       "solar_storage_bottom": {
-        "name": "Solarspeicher{number} Temperatur unten"
+        "name": "Speicher{number} Temperatur unten"
       },
       "solar_storage_top": {
-        "name": "Solarspeicher{number} Temperatur oben"
+        "name": "Speicher{number} Temperatur oben"
       },
       "solar_storage_setpoint": {
-        "name": "Solarspeicher{number} Soll"
+        "name": "Speicher{number} Soll"
       },
       "solar_status": {
         "name": "Status Solarregelung{number}",

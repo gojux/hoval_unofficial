@@ -291,28 +291,76 @@ function buildViews(schema, hass, t) {
   const smartGrid = entitiesCard(t("smart_grid"),
     list(...keys.filter((key) => key.startsWith("smart_grid_")))
       .map((id) => shortRow(id, ["Smart Grid", "Smart-Grid-"])));
-  // Built last, so it gets every entity that no other card shows.
+  // Built last, so it gets every entity that no other card shows: those of
+  // a module (e.g. the solar module) in a card of the module, the others in
+  // the diagnostics card.
   const rest = keys.map((key) => entities[key]).filter((id) => !used.has(id));
+  const modules = new Map();
+  const installation = [];
+  for (const id of rest) {
+    const device = moduleDevice(hass, id);
+    if (!device) {
+      installation.push(id);
+    } else {
+      if (!modules.has(device)) modules.set(device, []);
+      modules.get(device).push(id);
+    }
+  }
+  const moduleCards = [...modules].map(([device, ids]) => {
+    const title = moduleName(hass, device);
+    return entitiesCard(title, ids.map((id) => shortRow(id, [title])));
+  });
   const settings = view(t("settings"), "settings", "mdi:cog", 2, [
     ...circuitCards.map((card) => section(1, [card])),
     section(1, [smartGrid]),
-    section(1, [entitiesCard(t("diagnostics"), rest.map((id) => row(id)))]),
+    ...moduleCards.map((card) => section(1, [card])),
+    section(1, [entitiesCard(t("diagnostics"), installation.map((id) => row(id)))]),
     section(2, [{ type: "markdown", content: t("disabled_hint") }]),
   ]);
 
   return [overview, history, energy, settings];
 }
 
-// The entity's name without the device name in front, as HA shows it
-// within the device.
+// The entity's name without the installation's name in front: as HA shows
+// it within the installation's device, and for a module's entity (e.g. the
+// solar module's) with the module's name, e.g. "Solar module Collector
+// temperature".
 function entityName(hass, id) {
   const state = hass.states[id];
   const name = (state && state.attributes.friendly_name) || id;
+  const device = entityDevice(hass, id);
+  const installation = (device && device.via_device_id && hass.devices[device.via_device_id])
+    || device;
+  return withoutPrefix(name, deviceName(installation));
+}
+
+// The device of an entity, if it has one.
+function entityDevice(hass, id) {
   const entry = hass.entities && hass.entities[id];
-  const device = entry && entry.device_id && hass.devices && hass.devices[entry.device_id];
-  const deviceName = device && (device.name_by_user || device.name);
-  if (deviceName && name.startsWith(`${deviceName} `)) return name.slice(deviceName.length + 1);
-  return name;
+  return (entry && entry.device_id && hass.devices && hass.devices[entry.device_id]) || null;
+}
+
+// The device of a module (connected through the installation's device) an
+// entity belongs to; null for the installation's own entities.
+function moduleDevice(hass, id) {
+  const device = entityDevice(hass, id);
+  return device && device.via_device_id ? device : null;
+}
+
+// A module's name without the installation's name in front, e.g. "Solar
+// module".
+function moduleName(hass, device) {
+  const installation = hass.devices[device.via_device_id];
+  const name = withoutPrefix(deviceName(device), deviceName(installation));
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+function deviceName(device) {
+  return (device && (device.name_by_user || device.name)) || "";
+}
+
+function withoutPrefix(name, prefix) {
+  return prefix && name.startsWith(`${prefix} `) ? name.slice(prefix.length + 1) : name;
 }
 
 // The name without the given words (e.g. the card's title), with a capital

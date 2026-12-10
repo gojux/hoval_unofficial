@@ -95,18 +95,6 @@
       },
       "smart_grid_offset_buffer_cooling": {
         "default": "mdi:thermometer-plus"
-      },
-      "smart_grid_offset_heating_buffer_heating": {
-        "default": "mdi:thermometer-plus"
-      },
-      "smart_grid_offset_heating_buffer_cooling": {
-        "default": "mdi:thermometer-plus"
-      },
-      "smart_grid_offset_cooling_buffer_heating": {
-        "default": "mdi:thermometer-plus"
-      },
-      "smart_grid_offset_cooling_buffer_cooling": {
-        "default": "mdi:thermometer-plus"
       }
     },
     "switch": {

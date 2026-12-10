@@ -160,6 +160,20 @@
       }
     }
   },
+  "device": {
+    "solar_module": {
+      "name": "{installation} Solar module"
+    },
+    "buffer": {
+      "name": "{installation} Buffer"
+    },
+    "heating_buffer": {
+      "name": "{installation} Heating buffer"
+    },
+    "cooling_buffer": {
+      "name": "{installation} Cooling buffer"
+    }
+  },
   "entity": {
     "water_heater": {
       "dhw": {
@@ -268,10 +282,10 @@
         "name": "Smart Grid offset DHW"
       },
       "smart_grid_offset_buffer_heating": {
-        "name": "Smart Grid Offset Buffer Heating"
+        "name": "Smart Grid Offset Heating"
       },
       "smart_grid_offset_buffer_cooling": {
-        "name": "Smart Grid Offset Buffer Cooling"
+        "name": "Smart Grid Offset Cooling"
       },
       "cooling_flow_setpoint": {
         "name": "Cooling flow setpoint heating circuit {circuit}"
@@ -281,18 +295,6 @@
       },
       "constant_cooling_flow": {
         "name": "Constant cooling flow setpoint heating circuit {circuit}"
-      },
-      "smart_grid_offset_heating_buffer_heating": {
-        "name": "Smart Grid Offset Heating buffer Heating"
-      },
-      "smart_grid_offset_heating_buffer_cooling": {
-        "name": "Smart Grid Offset Heating buffer Cooling"
-      },
-      "smart_grid_offset_cooling_buffer_heating": {
-        "name": "Smart Grid Offset Cooling buffer Heating"
-      },
-      "smart_grid_offset_cooling_buffer_cooling": {
-        "name": "Smart Grid Offset Cooling buffer Cooling"
       }
     },
     "sensor": {
@@ -676,52 +678,34 @@
         "name": "Mixing valve HC3"
       },
       "buffer_top": {
-        "name": "Buffer temperature top"
+        "name": "Temperature top"
       },
       "buffer_bottom": {
-        "name": "Buffer temperature bottom"
+        "name": "Temperature bottom"
       },
       "buffer_setpoint": {
-        "name": "Buffer setpoint"
-      },
-      "heating_buffer_top": {
-        "name": "Heating buffer temperature top"
-      },
-      "heating_buffer_bottom": {
-        "name": "Heating buffer temperature bottom"
-      },
-      "heating_buffer_setpoint": {
-        "name": "Heating buffer setpoint"
-      },
-      "cooling_buffer_top": {
-        "name": "Cooling buffer temperature top"
-      },
-      "cooling_buffer_bottom": {
-        "name": "Cooling buffer temperature bottom"
-      },
-      "cooling_buffer_setpoint": {
-        "name": "Cooling buffer setpoint"
+        "name": "Setpoint"
       },
       "solar_collector_temp": {
-        "name": "Solar collector{number} temperature"
+        "name": "Collector{number} temperature"
       },
       "solar_collector_flow_temp": {
-        "name": "Solar collector{number} flow temperature"
+        "name": "Collector{number} flow temperature"
       },
       "solar_collector_return_temp": {
-        "name": "Solar collector{number} return temperature"
+        "name": "Collector{number} return temperature"
       },
       "solar_collector_target_temp": {
-        "name": "Solar collector{number} target temperature"
+        "name": "Collector{number} target temperature"
       },
       "solar_collector_power": {
-        "name": "Solar collector{number} power"
+        "name": "Collector{number} power"
       },
       "solar_yield_total": {
-        "name": "Solar collector{number} total yield"
+        "name": "Collector{number} total yield"
       },
       "solar_yield_partial": {
-        "name": "Solar collector{number} partial yield"
+        "name": "Collector{number} partial yield"
       },
       "solar_pump_operating_hours": {
         "name": "Solar pump{number} operating hours"
@@ -733,13 +717,13 @@
         "name": "Solar circuit{number} flow rate"
       },
       "solar_storage_bottom": {
-        "name": "Solar storage tank{number} temperature bottom"
+        "name": "Storage tank{number} temperature bottom"
       },
       "solar_storage_top": {
-        "name": "Solar storage tank{number} temperature top"
+        "name": "Storage tank{number} temperature top"
       },
       "solar_storage_setpoint": {
-        "name": "Solar storage tank{number} setpoint"
+        "name": "Storage tank{number} setpoint"
       },
       "solar_status": {
         "name": "Solar control{number} status",

@@ -15,6 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -36,7 +37,6 @@ from .const import (
     SMART_GRID_OFFSET_DHW_REGISTER,
     dhw_present,
     present_circuits,
-    buffer_module_translation,
     found_buffer_modules,
     cooling_supported_key,
     flow_setpoint_raise_bounds,
@@ -44,7 +44,7 @@ from .const import (
 )
 from .constant_control import ConstantFlowControl
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
-from .entity import HovalEntity
+from .entity import HovalEntity, buffer_module_device_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -92,7 +92,8 @@ async def async_setup_entry(
             coordinator,
             entry,
             reg,
-            translation=buffer_module_translation(options, unit_id, key),
+            translation=(key, {}),
+            device_info=buffer_module_device_info(hass, entry, unit_id),
         )
         for unit_id in found_buffer_modules(options)
         for reg, key in SMART_GRID_BUFFER_OFFSET_REGISTERS[unit_id]
@@ -152,8 +153,9 @@ class HovalNumber(HovalEntity, NumberEntity):
         bounds: tuple[float, float] | None = None,
         translation: tuple[str, dict[str, str]] | None = None,
         raise_circuit: HeatingCircuit | None = None,
+        device_info: DeviceInfo | None = None,
     ) -> None:
-        super().__init__(coordinator, entry, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key], device_info=device_info)
         self._reg = reg
         # The circuit of a flow setpoint raise, held while it cools (see
         # CoolingRaiseGuard).

@@ -14,6 +14,7 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
@@ -68,7 +69,6 @@ from .const import (
     offered_solar_sensors,
     solar_sensor_enabled,
     solar_translation,
-    buffer_module_translation,
     buffer_sensor_found_key,
     found_buffer_modules,
     cooling_enabled,
@@ -76,7 +76,7 @@ from .const import (
     present_circuits,
 )
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
-from .entity import HovalEntity
+from .entity import HovalEntity, buffer_module_device_info, solar_module_device_info
 from .raise_control import POLLED_KEYS, FlowSetpointRaiseControl
 from .room_temp import has_room_sensor
 
@@ -131,7 +131,8 @@ async def async_setup_entry(
                 reg not in BUFFER_MODULE_TEMP_REGISTERS[unit_id]
                 or bool(entry.options.get(buffer_sensor_found_key(reg)))
             ),
-            translation=buffer_module_translation(entry.options, unit_id, key),
+            translation=(key, {}),
+            device_info=buffer_module_device_info(hass, entry, unit_id),
         )
         for unit_id in found_buffer_modules(entry.options)
         for reg, key in BUFFER_MODULE_SENSOR_REGISTERS[unit_id]
@@ -151,6 +152,7 @@ async def async_setup_entry(
             translation=solar_translation(
                 entry.options, sensor.part, sensor.number, sensor.translation_key
             ),
+            device_info=solar_module_device_info(hass, entry),
         )
         for sensor in offered_solar_sensors(entry.options)
     )
@@ -208,8 +210,9 @@ class HovalSensor(HovalEntity, SensorEntity):
         reg: RegisterDef,
         enabled: bool | None = None,
         translation: tuple[str, dict[str, str]] | None = None,
+        device_info: DeviceInfo | None = None,
     ) -> None:
-        super().__init__(coordinator, entry, context=[reg.key])
+        super().__init__(coordinator, entry, context=[reg.key], device_info=device_info)
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         # The register's key, or a translation key with placeholders.
@@ -251,14 +254,16 @@ def register_sensor(
     reg: RegisterDef,
     enabled: bool | None = None,
     translation: tuple[str, dict[str, str]] | None = None,
+    device_info: DeviceInfo | None = None,
 ) -> HovalSensor:
-    """The sensor for a register's value."""
+    """The sensor for a register's value, on the installation's device
+    unless another one is given."""
     sensor_class = (
         HovalCounterSensor
         if reg.state_class == SensorStateClass.TOTAL_INCREASING
         else HovalSensor
     )
-    return sensor_class(coordinator, entry, reg, enabled, translation)
+    return sensor_class(coordinator, entry, reg, enabled, translation, device_info)
 
 
 class HovalStatusSensor(
@@ -383,7 +388,12 @@ class HovalSolarStatusSensor(
         self, coordinator: HovalModbusCoordinator, entry: ConfigEntry, collector: int
     ) -> None:
         reg = SOLAR_STATUS_REGISTERS[collector]
-        super().__init__(coordinator, entry, context=[reg.key])
+        super().__init__(
+            coordinator,
+            entry,
+            context=[reg.key],
+            device_info=solar_module_device_info(coordinator.hass, entry),
+        )
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         self._attr_translation_key, self._attr_translation_placeholders = (

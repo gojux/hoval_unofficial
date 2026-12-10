@@ -20,6 +20,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -33,6 +34,7 @@ from .const import (
     CONF_DISABLED_METER_SENSORS,
     CONF_HEAT_PUMP_CONTROLLER,
     CONF_SOLAR_MODULE,
+    SOLAR_MODULE_DEVICE,
     CONF_SOLAR_SENSORS,
     SOLAR_MODULE_PROBE_KEYS,
     SOLAR_SENSORS,
@@ -82,6 +84,7 @@ from .const import (
 )
 from .constant_control import ConstantFlowControl
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator
+from .entity import module_device_identifier
 from .raise_control import (
     CoolingRaiseGuard,
     FlowSetpointRaiseControl,
@@ -255,6 +258,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> boo
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _remove_stale_entities(hass, coordinator, entry)
+    _remove_stale_devices(hass, entry)
     # The first refresh only read the registers of the entities enabled by
     # default; now the entities and functions have told what they need.
     await coordinator.async_refresh()
@@ -390,6 +394,43 @@ def _remove_stale_entities(
             and reg_entry.unique_id not in coordinator.provided_unique_ids
         ):
             registry.async_remove(reg_entry.entity_id)
+
+
+def _found_module_devices(entry: ConfigEntry) -> set[tuple[str, str]]:
+    """The device identifiers of the modules found (see module_device_info)."""
+    modules = [buffer_module_key(unit_id) for unit_id in found_buffer_modules(entry.options)]
+    if entry.options.get(CONF_SOLAR_MODULE):
+        modules.append(SOLAR_MODULE_DEVICE)
+    return {(DOMAIN, module_device_identifier(entry, module)) for module in modules}
+
+
+def _is_stale_device(entry: ConfigEntry, device: dr.DeviceEntry) -> bool:
+    """Whether a device is that of a module no longer found; the
+    controller's device never is."""
+    return (DOMAIN, entry.entry_id) not in device.identifiers and not (
+        device.identifiers & _found_module_devices(entry)
+    )
+
+
+def _remove_stale_devices(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Removes the devices of modules no longer found once they have no
+    entities left (see _remove_stale_entities). One that still has enabled
+    entities can be deleted by the user (async_remove_config_entry_device)."""
+    device_registry = dr.async_get(hass)
+    entity_registry = er.async_get(hass)
+    for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id):
+        if _is_stale_device(entry, device) and not er.async_entries_for_device(
+            entity_registry, device.id, include_disabled_entities=True
+        ):
+            device_registry.async_remove_device(device.id)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: ConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Lets the user delete the device of a module no longer found, with its
+    entities."""
+    return _is_stale_device(entry, device)
 
 
 async def _async_detect_present(

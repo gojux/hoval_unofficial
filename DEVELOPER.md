@@ -74,15 +74,23 @@ integration. For installation and usage as an end user, see
   (`DataUpdateCoordinator`), read/write logic including encoding/decoding.
   Only polls registers that at least one currently enabled, added-to-hass
   entity actually reads (see "Selective polling" below).
+- `entity.py` – `HovalEntity`, the base of the coordinator's entities, and
+  the devices: one for the controller (`installation_device_info`) and one
+  per module with its own UnitId, connected through the controller's
+  (`via_device_id`, the registry ID from `installation_device_id`): each
+  found buffer module (`buffer_module_device_info`, named "Buffer", or
+  with both modules by its role from `BUFFER_MODULE_ROLES`, see
+  `buffer_module_device_translation`) and the solar module
+  (`solar_module_device_info`). A module's device is named through its
+  translation key, with the entry's title as the `installation`
+  placeholder; its entities are named without the module's name.
 - `const.py` – register map for a real Hoval controller; addresses and
   their verification status are listed in [REGISTERS.md](REGISTERS.md)
 - `sensor.py` – creates HA sensors from `SENSOR_REGISTERS` (the buffer
   sensor `buffer_temp` only with `CONF_BUFFER_SENSOR`) and the sensors of
   each found buffer module (`BUFFER_MODULE_SENSOR_REGISTERS`; a buffer
   sensor without a plausible value, `buffer_sensor_found_key`, disabled;
-  named by `buffer_module_translation`: as heating / cooling buffer from
-  `BUFFER_MODULE_ROLES` only if both modules are found, as the buffer Smart
-  Grid offsets in `number.py`), the sensors of a found solar module
+  on the module's device, see `entity.py`), the sensors of a found solar module
   (`offered_solar_sensors`: the first collector and storage tank, further
   ones with a found temperature sensor; enabled by `solar_sensor_enabled`,
   numbered by `solar_translation` only if there are several; the module
@@ -149,7 +157,7 @@ integration. For installation and usage as an end user, see
 - `number.py` – creates writable HA entities from `NUMBER_REGISTERS`; some
   only under conditions: the flow setpoint raises (`flow_setpoint_raise_offered`,
   range from `flow_setpoint_raise_bounds`), the buffer Smart Grid offsets per
-  found buffer module (`buffer_module_key`), the Smart Grid offsets per
+  found buffer module (`buffer_module_key`, on the module's device), the Smart Grid offsets per
   present circuit (heating and cooling, any strategy). A
   written value is shown right away until the next poll confirms it
   (`change_pending` attribute, given up after 90 s)
@@ -334,6 +342,10 @@ remembers their unique IDs; after the platforms are set up,
 `_remove_stale_entities` removes the entry's disabled registry entries not
 among them (Home Assistant doesn't offer to delete a disabled entity, as it
 can't tell whether it is still provided). Enabled ones are kept.
+`_remove_stale_devices` then removes the device of a module no longer found
+(`_is_stale_device`) once it has no entities left; one with enabled
+entities can be deleted by the user (`async_remove_config_entry_device`),
+the controller's device never.
 
 ## Room temperature source (per heating circuit)
 
