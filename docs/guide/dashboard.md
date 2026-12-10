@@ -104,7 +104,10 @@ It has four views:
   and the counters (heat quantities, energy, operating hours, switching
   cycles, defrost cycles, compressor runtime, SPF).
 - **Settings & diagnostics** — the entities of each heating circuit, Smart
-  Grid, and every other entity of the integration that no other view shows.
+  Grid (trigger, control and status first, then the offsets; a module's
+  offset named after the module, e.g. "Buffer Offset Heating"), each
+  module, and every other entity of the integration that no other view
+  shows. The cards are spread over two columns of about the same height.
 
 The dashboard is built each time it is opened, from the entities that are
 enabled; enabling an entity (e.g. the Smart Grid ones) adds it, and a card

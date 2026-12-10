@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from datetime import datetime
 from typing import Any
 
 from pathlib import Path
@@ -25,6 +26,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CIRCUIT_FLOW_TEMP_REGISTERS,
@@ -140,6 +142,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> bool:
     """Sets up the integration from a config entry."""
+    started = dt_util.utcnow()
     name = entry.data.get(CONF_NAME, entry.title)
     host = entry.data[CONF_HOST]
     port = entry.data[CONF_PORT]
@@ -284,6 +287,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> boo
         ],
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _give_new_module_devices_area(hass, entry, started)
     _remove_stale_entities(hass, coordinator, entry)
     _remove_stale_devices(hass, entry)
     # The first refresh only read the registers of the entities enabled by
@@ -421,6 +425,25 @@ def _remove_stale_entities(
             and reg_entry.unique_id not in coordinator.provided_unique_ids
         ):
             registry.async_remove(reg_entry.entity_id)
+
+
+def _give_new_module_devices_area(
+    hass: HomeAssistant, entry: ConfigEntry, since: datetime
+) -> None:
+    """Puts the devices of modules first found on this start into the
+    controller's device's area, where the modules usually are too; one the
+    user moved or took out of an area later stays as it is."""
+    registry = dr.async_get(hass)
+    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    installation = next(
+        (device for device in devices if (DOMAIN, entry.entry_id) in device.identifiers),
+        None,
+    )
+    if installation is None or installation.area_id is None:
+        return
+    for device in devices:
+        if device.id != installation.id and device.area_id is None and device.created_at >= since:
+            registry.async_update_device(device.id, area_id=installation.area_id)
 
 
 def _found_module_devices(entry: ConfigEntry) -> set[tuple[str, str]]:

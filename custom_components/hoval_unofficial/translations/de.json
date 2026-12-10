@@ -377,7 +377,7 @@
       "hp_status": {
         "name": "Status",
         "state": {
-          "switched_off": "Abgeschalten",
+          "switched_off": "Abgeschaltet",
           "heating_mode": "Heizbetrieb",
           "active_cooling": "Aktivkühlen",
           "lock": "Sperre",

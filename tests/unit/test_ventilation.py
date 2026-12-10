@@ -1,9 +1,10 @@
-"""Tests of the ventilation modules (HV, HomeVent) and of the status entities
-of the hot water, the buffer modules and the heating circuits' pumps."""
+"""Tests of the ventilation modules (HV, HomeVent), of the status entities
+of the hot water, the buffer modules and the heating circuits' pumps, and of
+the modules' devices."""
 from __future__ import annotations
 
 import pytest
-from conftest import set_register, setup_entry
+from conftest import open_form, set_register, setup_entry, submit
 from homeassistant.components.fan import (
     ATTR_PERCENTAGE,
     ATTR_PRESET_MODE,
@@ -12,7 +13,9 @@ from homeassistant.components.fan import (
 )
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_SUPPORTED_FEATURES, STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from modbus_connection.mock import MockModbusUnit
@@ -43,6 +46,17 @@ def unique_entity_id(
     hass: HomeAssistant, entry: MockConfigEntry, domain: str, key: str
 ) -> str | None:
     return er.async_get(hass).async_get_entity_id(domain, DOMAIN, f"{entry.entry_id}_{key}")
+
+
+def entry_device(
+    hass: HomeAssistant, entry: MockConfigEntry, identifier: str
+) -> dr.DeviceEntry:
+    """The entry's device with the identifier."""
+    return next(
+        device
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        if (DOMAIN, identifier) in device.identifiers
+    )
 
 
 def fan_id(hass: HomeAssistant, entry: MockConfigEntry) -> str:
@@ -237,3 +251,45 @@ async def test_status_values(hass: HomeAssistant, mock_modbus_unit: MockModbusUn
     await refresh(hass, entry)
     assert hass.states.get(dhw).state == "unknown"
     assert hass.states.get(dhw).attributes["raw_status_code"] == 11
+
+
+async def test_module_device_named_after_controller(
+    hass: HomeAssistant, mock_modbus_unit: MockModbusUnit
+) -> None:
+    """A module's device is named after the controller's device as the user
+    named it, once the entry is reloaded."""
+    set_register(mock_modbus_unit, BUFFER_MODULE_TEMP_REGISTERS[143][0], 35)
+    entry = await setup_entry(hass)
+    devices = dr.async_get(hass)
+    installation = entry_device(hass, entry, entry.entry_id)
+    buffer = entry_device(hass, entry, f"{entry.entry_id}_buffer_module_143")
+    assert buffer.name == "Heat Pump Buffer"
+
+    devices.async_update_device(installation.id, name_by_user="Hoval Twin 22")
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert devices.async_get(buffer.id).name == "Hoval Twin 22 Buffer"
+
+
+async def test_new_module_device_gets_controller_area(
+    hass: HomeAssistant, mock_modbus_unit: MockModbusUnit
+) -> None:
+    """A module found later is put into the controller's area; taken out of
+    it, it stays out."""
+    entry = await setup_entry(hass)
+    devices = dr.async_get(hass)
+    area = ar.async_get(hass).async_create("Heizungsraum")
+    installation = entry_device(hass, entry, entry.entry_id)
+    devices.async_update_device(installation.id, area_id=area.id)
+
+    set_register(mock_modbus_unit, BUFFER_MODULE_TEMP_REGISTERS[143][0], 35)
+    result = await open_form(hass, entry, "experimental")
+    result = await submit(hass, result, {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    buffer = entry_device(hass, entry, f"{entry.entry_id}_buffer_module_143")
+    assert buffer.area_id == area.id
+
+    devices.async_update_device(buffer.id, area_id=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert devices.async_get(buffer.id).area_id is None

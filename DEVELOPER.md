@@ -84,8 +84,11 @@ integration. For installation and usage as an end user, see
   (`solar_module_device_info`) and each found ventilation module
   (`ventilation_device_info`, numbered by `ventilation_device_placeholders`
   only if there are several). A module's device is named through its
-  translation key, with the entry's title as the `installation`
-  placeholder; its entities are named without the module's name.
+  translation key, with the controller's device's name (the user's, if
+  renamed) as the `installation` placeholder, set again on every start; its
+  entities are named without the module's name. A module device first
+  created on a start gets the controller's device's area
+  (`_give_new_module_devices_area` in `__init__.py`).
 - `const.py` – register map for a real Hoval controller; addresses and
   their verification status are listed in [REGISTERS.md](REGISTERS.md)
 - `sensor.py` – creates HA sensors from `SENSOR_REGISTERS` (the buffer

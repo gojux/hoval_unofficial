@@ -142,6 +142,9 @@ const COUNTER_KEYS = [
   "compressor_runtime_hot_water",
   "compressor_runtime_cooling",
 ];
+// Smart Grid entities shown first, in the order they are set: the trigger,
+// then the control, then its status; the offsets follow.
+const SMART_GRID_FIRST_KEYS = ["smart_grid_trigger", "smart_grid_mode", "smart_grid_status"];
 // Values of a circuit that its settings card leaves out: the history view
 // shows the temperatures, and the mixing valve goes to the diagnostics.
 const CIRCUIT_SKIPPED_KEYS = ["flow_temp_hc", "supply_target_temp_hc", "mixing_valve_hc"];
@@ -288,9 +291,19 @@ function buildViews(schema, hass, t) {
       `heating circuit ${hc.number}`, `HC${hc.number}`];
     return entitiesCard(title, list(...own).map((id) => shortRow(id, patterns)));
   });
+  const smartGridKeys = keys.filter((key) => key.startsWith("smart_grid_"));
+  const smartGridPatterns = ["Smart Grid", "Smart-Grid-"];
   const smartGrid = entitiesCard(t("smart_grid"),
-    list(...keys.filter((key) => key.startsWith("smart_grid_")))
-      .map((id) => shortRow(id, ["Smart Grid", "Smart-Grid-"])));
+    list(
+      ...SMART_GRID_FIRST_KEYS.filter((key) => smartGridKeys.includes(key)),
+      ...smartGridKeys.filter((key) => !SMART_GRID_FIRST_KEYS.includes(key)),
+    ).map((id) => {
+      // A module's offset (e.g. the buffer's) is named after its module.
+      const device = moduleDevice(hass, id);
+      return device
+        ? row(id, `${moduleName(hass, device, schema.title)} ${withoutTitle(deviceEntityName(hass, id), smartGridPatterns)}`)
+        : shortRow(id, smartGridPatterns);
+    }));
   // Built last, so it gets every entity that no other card shows: those of
   // a module (e.g. the solar module) in a card of the module, the others in
   // the diagnostics card.
@@ -307,14 +320,21 @@ function buildViews(schema, hass, t) {
     }
   }
   const moduleCards = [...modules].map(([device, ids]) => {
-    const title = moduleName(hass, device);
-    return entitiesCard(title, ids.map((id) => shortRow(id, [title])));
+    // The rows are named as within the module's device, e.g. "Status".
+    return entitiesCard(moduleName(hass, device, schema.title),
+      ids.map((id) => row(id, deviceEntityName(hass, id))));
   });
+  // The cards in two columns of about the same height, each card below the
+  // previous one of its column, so a short card leaves no gap next to a tall
+  // one. On a narrow screen the columns are shown one below the other.
+  const columns = balancedColumns([
+    ...circuitCards,
+    smartGrid,
+    ...moduleCards,
+    entitiesCard(t("diagnostics"), installation.map((id) => row(id))),
+  ], 2);
   const settings = view(t("settings"), "settings", "mdi:cog", 2, [
-    ...circuitCards.map((card) => section(1, [card])),
-    section(1, [smartGrid]),
-    ...moduleCards.map((card) => section(1, [card])),
-    section(1, [entitiesCard(t("diagnostics"), installation.map((id) => row(id)))]),
+    ...columns.map((cards) => section(1, cards)),
     section(2, [{ type: "markdown", content: t("disabled_hint") }]),
   ]);
 
@@ -348,11 +368,42 @@ function moduleDevice(hass, id) {
 }
 
 // A module's name without the installation's name in front, e.g. "Solar
-// module".
-function moduleName(hass, device) {
+// module": the name of the installation's device, or the entry's title
+// (`title`) the module's device was named after before it was renamed.
+function moduleName(hass, device, title) {
   const installation = hass.devices[device.via_device_id];
-  const name = withoutPrefix(deviceName(device), deviceName(installation));
+  let name = deviceName(device);
+  for (const prefix of [deviceName(installation), title]) {
+    const short = withoutPrefix(name, prefix);
+    if (short !== name) {
+      name = short;
+      break;
+    }
+  }
   return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+// The entity's name within its device, e.g. "Smart Grid Offset Heating"
+// for a buffer module's offset.
+function deviceEntityName(hass, id) {
+  const state = hass.states[id];
+  const name = (state && state.attributes.friendly_name) || id;
+  return withoutPrefix(name, deviceName(entityDevice(hass, id)));
+}
+
+// Spreads the cards over `count` columns of about the same height, in their
+// order: each card goes to the column that is the shortest so far. A card's
+// height is estimated from its rows.
+function balancedColumns(cards, count) {
+  const columns = Array.from({ length: count }, () => []);
+  const heights = new Array(count).fill(0);
+  for (const card of cards.filter(Boolean)) {
+    const column = heights.indexOf(Math.min(...heights));
+    columns[column].push(card);
+    // The title takes about as much as two rows.
+    heights[column] += 2 + (card.entities ? card.entities.length : 1);
+  }
+  return columns;
 }
 
 function deviceName(device) {

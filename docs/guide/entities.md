@@ -83,9 +83,13 @@ as you named the integration. A module with its own address on the
 controller's bus gets a device of its own, connected through the
 controller's: each buffer module (**… Buffer**), the solar module
 (**… Solar module**) and each ventilation module (**… Ventilation**,
-numbered if there are several). A module's device that is no longer found can be
-deleted on its device page, with its entities; once none of its entities
-is left, it is removed on its own.
+numbered if there are several). A module's device is named after the
+controller's device; if you rename the controller's device, the module's
+device follows after the next restart or reload, unless you renamed it
+yourself. A module's device is put into the controller's area when it is
+created; you can move it elsewhere. A module's device that is no longer
+found can be deleted on its device page, with its entities; once none of
+its entities is left, it is removed on its own.
 
 ## Buffer sensors
 

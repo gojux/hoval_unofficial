@@ -652,8 +652,10 @@ class HovalSchemaCard extends HTMLElement {
       ? "fault"
       : mode === "idle" ? "idle" : color;
     const target = this._usable(hp.target);
+    // Without a demand the controller reports a target of 0: shown as a dash.
+    const targetText = target && Number(target.state) !== 0 ? this._num(target.state) : "—";
     const rows = [
-      [this._t("temperature"), hp.temperature, 1, target ? this._num(target.state) : undefined],
+      [this._t("temperature"), hp.temperature, 1, target ? targetText : undefined],
       [this._t("return"), hp.return, 1],
       [this._t(cooling ? "cooling_output" : "heat_output"), power, 1],
       [this._t("modulation"), hp.modulation, 0],

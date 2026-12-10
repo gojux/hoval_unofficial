@@ -41,21 +41,17 @@ def module_device_identifier(entry: ConfigEntry, module: str) -> str:
     return f"{entry.entry_id}_{module}"
 
 
-def installation_device_id(hass: HomeAssistant, entry: ConfigEntry) -> str:
-    """The registry ID of the controller's device, registered if it isn't
-    yet, so a module's device can be connected through it."""
+def installation_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry:
+    """The controller's device, registered if it isn't yet, so a module's
+    device can be connected through it and named after it."""
     # The same fields as installation_device_info; a DeviceInfo isn't
     # unpacked, as Home Assistant no longer takes it as a mapping.
-    return (
-        dr.async_get(hass)
-        .async_get_or_create(
-            config_entry_id=entry.entry_id,
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer=MANUFACTURER,
-            model=INSTALLATION_MODEL,
-        )
-        .id
+    return dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=entry.title,
+        manufacturer=MANUFACTURER,
+        model=INSTALLATION_MODEL,
     )
 
 
@@ -69,15 +65,22 @@ def module_device_info(
 ) -> DeviceInfo:
     """The device of a module with its own UnitId on the controller's bus,
     such as a buffer or solar module, connected through the controller. It
-    is named after the installation and the module, e.g. "<entry title>
-    Solar module", with further `placeholders` of its translation."""
+    is named after the controller's device, as the user named it, and the
+    module, e.g. "<controller's device> Solar module", with further
+    `placeholders` of its translation. Home Assistant sets the name again on
+    every start, so it follows a renamed controller after a reload; a name
+    the user gave the module's device stays."""
+    installation = installation_device(hass, entry)
     return DeviceInfo(
         identifiers={(DOMAIN, module_device_identifier(entry, module))},
         translation_key=translation_key,
-        translation_placeholders={"installation": entry.title, **(placeholders or {})},
+        translation_placeholders={
+            "installation": installation.name_by_user or installation.name or entry.title,
+            **(placeholders or {}),
+        },
         manufacturer=MANUFACTURER,
         model=model,
-        via_device_id=installation_device_id(hass, entry),
+        via_device_id=installation.id,
     )
 
 
