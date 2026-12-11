@@ -11,9 +11,10 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     DOMAIN,
-    SOLAR_MODULE_DEVICE,
     buffer_module_device_translation,
     buffer_module_key,
+    solar_device_placeholders,
+    solar_module_key,
     ventilation_device_placeholders,
     ventilation_module_key,
 )
@@ -36,7 +37,7 @@ def installation_device_info(entry: ConfigEntry) -> DeviceInfo:
 
 
 def module_device_identifier(entry: ConfigEntry, module: str) -> str:
-    """The device identifier of a module, e.g. "solar_module" or
+    """The device identifier of a module, e.g. "solar_module_65" or
     "buffer_module_143" (see buffer_module_key)."""
     return f"{entry.entry_id}_{module}"
 
@@ -97,10 +98,18 @@ def buffer_module_device_info(
     )
 
 
-def solar_module_device_info(hass: HomeAssistant, entry: ConfigEntry) -> DeviceInfo:
-    """The device of the solar module (SOL)."""
+def solar_module_device_info(
+    hass: HomeAssistant, entry: ConfigEntry, unit_id: int
+) -> DeviceInfo:
+    """The device of a solar module (SOL), by its UnitId; numbered if there
+    are several."""
     return module_device_info(
-        hass, entry, SOLAR_MODULE_DEVICE, SOLAR_MODULE_DEVICE, "Solar module (SOL)"
+        hass,
+        entry,
+        solar_module_key(unit_id),
+        "solar_module",
+        "Solar module (SOL)",
+        solar_device_placeholders(entry.options, unit_id),
     )
 
 

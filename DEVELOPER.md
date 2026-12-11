@@ -80,10 +80,11 @@ integration. For installation and usage as an end user, see
   (`via_device_id`, the registry ID from `installation_device_id`): each
   found buffer module (`buffer_module_device_info`, named "Buffer", or
   with both modules by its role from `BUFFER_MODULE_ROLES`, see
-  `buffer_module_device_translation`), the solar module
-  (`solar_module_device_info`) and each found ventilation module
+  `buffer_module_device_translation`), each found solar module
+  (`solar_module_device_info`, numbered by `solar_device_placeholders` only
+  if there are several) and each found ventilation module
   (`ventilation_device_info`, numbered by `ventilation_device_placeholders`
-  only if there are several). A module's device is named through its
+  likewise). A module's device is named through its
   translation key, with the controller's device's name (the user's, if
   renamed) as the `installation` placeholder, set again on every start; its
   entities are named without the module's name. A module device first
@@ -95,12 +96,15 @@ integration. For installation and usage as an end user, see
   sensor `buffer_temp` only with `CONF_BUFFER_SENSOR`) and the sensors of
   each found buffer module (`BUFFER_MODULE_SENSOR_REGISTERS`; a buffer
   sensor without a plausible value, `buffer_sensor_found_key`, disabled;
-  on the module's device, see `entity.py`), the sensors of a found solar module
-  (`offered_solar_sensors`: the first collector and storage tank, further
-  ones with a found temperature sensor; enabled by `solar_sensor_enabled`,
-  numbered by `solar_translation` only if there are several; the module
-  and its temperature sensors are found by `async_read_solar_module` in
-  `__init__.py`, stored as `CONF_SOLAR_MODULE` / `CONF_SOLAR_SENSORS`),
+  on the module's device, see `entity.py`), the sensors of each found solar module
+  (`SolarModule.sensors`, offered by `offered_solar_sensors`: the first
+  collector and storage tank, further ones with a found temperature sensor;
+  enabled by `solar_sensor_enabled`, numbered by `solar_translation` only
+  if the module has several; the modules and their temperature sensors are
+  found by `async_read_solar_modules` in `__init__.py`, which looks at all
+  16 UnitIds like `async_read_ventilation_modules` and skips a module's
+  second probe if the controller doesn't have the first, and stored as
+  `CONF_SOLAR_MODULES` / `CONF_SOLAR_SENSORS`),
   plus
   the sensors of each found ventilation module (`VentilationModule.sensors`;
   a CO2 or VOC sensor in ppm enabled only if found,

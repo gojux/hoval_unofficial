@@ -162,7 +162,7 @@
   },
   "device": {
     "solar_module": {
-      "name": "{installation} Solar module"
+      "name": "{installation} Solar module{number}"
     },
     "buffer": {
       "name": "{installation} Buffer"

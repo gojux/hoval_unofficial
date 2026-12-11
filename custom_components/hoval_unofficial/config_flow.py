@@ -83,7 +83,7 @@ from .const import (
 )
 from . import (
     async_read_buffers,
-    async_read_solar_module,
+    async_read_solar_modules,
     async_read_ventilation_modules,
     async_read_circuit_options,
     async_read_dhw_bottom_sensor,
@@ -427,7 +427,7 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
             buffer_modules = await async_read_buffers(
                 coordinator, self.config_entry.options
             )
-            solar_module = await async_read_solar_module(
+            solar_modules = await async_read_solar_modules(
                 coordinator, self.config_entry.options
             )
             ventilation_modules = await async_read_ventilation_modules(
@@ -451,7 +451,7 @@ class HovalUnofficialOptionsFlow(config_entries.OptionsFlow):
             **old,
             **user_input,
             **buffer_modules,
-            **solar_module,
+            **solar_modules,
             **ventilation_modules,
         }
         if buffer_module:

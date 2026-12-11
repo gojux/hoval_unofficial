@@ -35,12 +35,12 @@ from .const import (
     CONF_DHW_PRESENT,
     CONF_DISABLED_METER_SENSORS,
     CONF_HEAT_PUMP_CONTROLLER,
-    CONF_SOLAR_MODULE,
-    SOLAR_MODULE_DEVICE,
+    CONF_SOLAR_MODULES,
     CONF_SOLAR_SENSORS,
-    SOLAR_MODULE_PROBE_KEYS,
-    SOLAR_SENSORS,
+    SOLAR_MODULES,
     SolarSensor,
+    found_solar_modules,
+    solar_module_key,
     solar_sensor_plausible,
     CONF_VENTILATION_MODULES,
     CONF_VENTILATION_SENSORS,
@@ -191,10 +191,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> boo
             )
         except UpdateFailed:
             pass
-    if CONF_SOLAR_MODULE not in entry.options:
+    if CONF_SOLAR_MODULES not in entry.options:
         try:
             circuit_options.update(
-                await async_read_solar_module(coordinator, entry.options)
+                await async_read_solar_modules(coordinator, entry.options)
             )
         except UpdateFailed:
             pass
@@ -264,13 +264,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: HovalConfigEntry) -> boo
             if entry.options.get(buffer_sensor_found_key(reg))
         ],
     )
-    # The same for the solar module's sensors.
+    # The same for the solar modules' sensors.
     _enable_sensors(
         hass,
         entry,
         [
             sensor.reg.key
-            for sensor in SOLAR_SENSORS
+            for module in found_solar_modules(entry.options)
+            for sensor in module.sensors
             if sensor.enabled and sensor.reg.key in entry.options.get(CONF_SOLAR_SENSORS, ())
         ],
     )
@@ -449,8 +450,9 @@ def _give_new_module_devices_area(
 def _found_module_devices(entry: ConfigEntry) -> set[tuple[str, str]]:
     """The device identifiers of the modules found (see module_device_info)."""
     modules = [buffer_module_key(unit_id) for unit_id in found_buffer_modules(entry.options)]
-    if entry.options.get(CONF_SOLAR_MODULE):
-        modules.append(SOLAR_MODULE_DEVICE)
+    modules.extend(
+        solar_module_key(module.unit_id) for module in found_solar_modules(entry.options)
+    )
     modules.extend(
         ventilation_module_key(module.unit_id)
         for module in found_ventilation_modules(entry.options)
@@ -566,36 +568,48 @@ async def async_read_buffers(
     return options
 
 
-async def async_read_solar_module(
+async def async_read_solar_modules(
     coordinator: HovalModbusCoordinator, stored: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """Whether the installation has a solar module (SOL), and which of its
-    optional temperature sensors are fitted, as options to store. The other
-    sensors are only looked for once the module is found. Registers are
-    asked as in async_read_buffers. Raises UpdateFailed."""
-    known = CONF_SOLAR_MODULE in stored
-    before = stored.get(CONF_SOLAR_SENSORS, ())
+    """Which solar modules (SOL) the installation has, by a plausible value
+    of the first collector's sensor or the first storage tank's bottom one,
+    and which of their optional temperature sensors are fitted, as options
+    to store. A module's other sensors are only looked for once it is
+    found. Registers are asked as in async_read_ventilation_modules. Raises
+    UpdateFailed."""
+    modules_before = set(stored.get(CONF_SOLAR_MODULES, ()))
+    sensors_before = set(stored.get(CONF_SOLAR_SENSORS, ()))
 
-    async def found(sensor: SolarSensor) -> bool:
-        return solar_sensor_plausible(
-            sensor,
-            await coordinator.async_read_value_if_present(
-                sensor.reg,
-                unanswered_absent=True,
-                found_before=sensor.reg.key in before if known else None,
-            ),
+    async def value(sensor: SolarSensor) -> float | None:
+        return await coordinator.async_read_value_if_present(
+            sensor.reg,
+            unanswered_absent=True,
+            found_before=sensor.reg.key in sensors_before,
         )
 
-    optional = [sensor for sensor in SOLAR_SENSORS if sensor.plausible_range]
-    probes = [sensor for sensor in optional if sensor.reg.key in SOLAR_MODULE_PROBE_KEYS]
-    sensors = [sensor.reg.key for sensor in probes if await found(sensor)]
-    if sensors:
-        sensors += [
-            sensor.reg.key
-            for sensor in optional
-            if sensor not in probes and await found(sensor)
-        ]
-    return {CONF_SOLAR_MODULE: bool(sensors), CONF_SOLAR_SENSORS: sensors}
+    modules: list[int] = []
+    sensors: list[str] = []
+    for module in SOLAR_MODULES.values():
+        found: list[str] = []
+        for probe in module.probes:
+            probe_value = await value(probe)
+            if solar_sensor_plausible(probe, probe_value):
+                found.append(probe.reg.key)
+            elif probe_value is None and module.unit_id not in modules_before:
+                # The controller doesn't have the module's registers.
+                break
+        if not found:
+            continue
+        modules.append(module.unit_id)
+        sensors += found
+        for sensor in module.sensors:
+            if (
+                sensor.plausible_range is not None
+                and sensor not in module.probes
+                and solar_sensor_plausible(sensor, await value(sensor))
+            ):
+                sensors.append(sensor.reg.key)
+    return {CONF_SOLAR_MODULES: modules, CONF_SOLAR_SENSORS: sensors}
 
 
 async def async_read_ventilation_modules(

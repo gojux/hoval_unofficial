@@ -75,9 +75,10 @@ from .const import (
     SOLAR_COLLECTOR,
     SOLAR_STATUS_MAP,
     SOLAR_STATUS_OPTIONS,
-    SOLAR_STATUS_REGISTERS,
     SOLAR_STATUS_TRANSLATION_KEY,
     SOLAR_STATUS_UNKNOWN,
+    SolarModule,
+    found_solar_modules,
     found_solar_parts,
     offered_solar_sensors,
     solar_sensor_enabled,
@@ -186,25 +187,31 @@ async def async_setup_entry(
         entities.append(
             register_sensor(coordinator, entry, DHW_BOTTOM_TEMP_REGISTER, enabled=True)
         )
-    # The sensors of a found solar module; an optional temperature sensor
+    # The sensors of each found solar module; an optional temperature sensor
     # without a plausible value is offered disabled as well.
-    entities.extend(
-        register_sensor(
-            coordinator,
-            entry,
-            sensor.reg,
-            enabled=solar_sensor_enabled(entry.options, sensor),
-            translation=solar_translation(
-                entry.options, sensor.part, sensor.number, sensor.translation_key
-            ),
-            device_info=solar_module_device_info(hass, entry),
+    for solar_module in found_solar_modules(entry.options):
+        device_info = solar_module_device_info(hass, entry, solar_module.unit_id)
+        entities.extend(
+            register_sensor(
+                coordinator,
+                entry,
+                sensor.reg,
+                enabled=solar_sensor_enabled(entry.options, sensor),
+                translation=solar_translation(
+                    entry.options,
+                    solar_module,
+                    sensor.part,
+                    sensor.number,
+                    sensor.translation_key,
+                ),
+                device_info=device_info,
+            )
+            for sensor in offered_solar_sensors(entry.options, solar_module)
         )
-        for sensor in offered_solar_sensors(entry.options)
-    )
-    entities.extend(
-        HovalSolarStatusSensor(coordinator, entry, number)
-        for number in found_solar_parts(entry.options, SOLAR_COLLECTOR)
-    )
+        entities.extend(
+            HovalSolarStatusSensor(coordinator, entry, solar_module, number)
+            for number in found_solar_parts(entry.options, solar_module, SOLAR_COLLECTOR)
+        )
     # The sensors of each found ventilation module; a CO2 or VOC sensor
     # without a plausible value is offered disabled.
     for module in found_ventilation_modules(entry.options):
@@ -458,20 +465,28 @@ class HovalSolarStatusSensor(
     _attr_options = SOLAR_STATUS_OPTIONS
 
     def __init__(
-        self, coordinator: HovalModbusCoordinator, entry: ConfigEntry, collector: int
+        self,
+        coordinator: HovalModbusCoordinator,
+        entry: ConfigEntry,
+        module: SolarModule,
+        collector: int,
     ) -> None:
-        reg = SOLAR_STATUS_REGISTERS[collector]
+        reg = module.status_reg(collector)
         super().__init__(
             coordinator,
             entry,
             context=[reg.key],
-            device_info=solar_module_device_info(coordinator.hass, entry),
+            device_info=solar_module_device_info(coordinator.hass, entry, module.unit_id),
         )
         self._reg = reg
         self._attr_unique_id = f"{entry.entry_id}_{reg.key}"
         self._attr_translation_key, self._attr_translation_placeholders = (
             solar_translation(
-                entry.options, SOLAR_COLLECTOR, collector, SOLAR_STATUS_TRANSLATION_KEY
+                entry.options,
+                module,
+                SOLAR_COLLECTOR,
+                collector,
+                SOLAR_STATUS_TRANSLATION_KEY,
             )
         )
 

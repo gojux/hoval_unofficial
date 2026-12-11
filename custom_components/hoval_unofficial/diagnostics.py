@@ -12,8 +12,11 @@ from modbus_connection import ModbusError
 from .const import (
     DOMAIN,
     CONF_DEVICE_ID,
+    SOLAR_MODULES,
+    SOLAR_SETTINGS_BLOCK_SIZE,
     VENTILATION_BLOCK_SIZE,
     VENTILATION_MODULES,
+    found_solar_modules,
     found_ventilation_modules,
 )
 from .coordinator import HovalConfigEntry, HovalModbusCoordinator, read_registers
@@ -22,29 +25,58 @@ REDACTED = "**REDACTED**"
 TO_REDACT = {"host", "name", "title"}
 
 
-# Address and count of the solar module's (SOL, UnitId 65) register blocks
-# with its values and settings. The first one tells whether the module is
-# there; the others are only read if it answers.
-SOLAR_MODULE_BLOCKS = ((1, 10), (69, 18), (29067, 23))
+# Offset and count of the parts of a solar module's block of values that
+# hold its collectors' and storage tanks' values (the registers in between
+# are outputs and error messages).
+SOLAR_VALUE_BLOCKS = ((0, 10), (68, 18))
+
+
+async def _async_read_raw(
+    coordinator: HovalModbusCoordinator, address: int, count: int
+) -> list[int] | str:
+    """Raw registers, or the error reading them. Read with a single attempt,
+    as a controller without the module may not answer."""
+    try:
+        return await read_registers(
+            coordinator.unit, "holding", address, count, attempts=1
+        )
+    except ModbusError as err:
+        return f"{type(err).__name__}: {err}"
 
 
 async def _async_solar_module_registers(
-    coordinator: HovalModbusCoordinator,
-) -> dict[str, list[int] | str]:
-    """The raw registers of the solar module, by the address of each
-    block's first register, or the error reading it. Read with a single
-    attempt, as a controller without the module may not answer."""
-    blocks: dict[str, list[int] | str] = {}
-    for address, count in SOLAR_MODULE_BLOCKS:
-        try:
-            blocks[str(address)] = await read_registers(
-                coordinator.unit, "holding", address, count, attempts=1
+    coordinator: HovalModbusCoordinator, entry: HovalConfigEntry
+) -> dict[str, dict[str, list[int] | str]]:
+    """The raw registers of the solar modules found, by UnitId and the
+    address of each block's first register, or the error reading it. Without
+    a module found, the two sensors of each possible one which the module is
+    found by, to tell why."""
+
+    async def read(address: int, count: int) -> list[int] | str:
+        return await _async_read_raw(coordinator, address, count)
+
+    found = found_solar_modules(entry.options)
+    if not found:
+        return {
+            str(module.unit_id): {
+                str(probe.reg.address): await read(probe.reg.address, 1)
+                for probe in module.probes
+            }
+            for module in SOLAR_MODULES.values()
+        }
+    return {
+        str(module.unit_id): {
+            str(address): await read(address, count)
+            for address, count in (
+                *(
+                    (module.block_address + offset, count)
+                    for offset, count in SOLAR_VALUE_BLOCKS
+                ),
+                (module.settings_block_address, SOLAR_SETTINGS_BLOCK_SIZE),
             )
-        except ModbusError as err:
-            blocks[str(address)] = f"{type(err).__name__}: {err}"
-            if address == SOLAR_MODULE_BLOCKS[0][0]:
-                break
-    return blocks
+        }
+        for module in found
+    }
 
 
 async def _async_ventilation_module_registers(
@@ -53,16 +85,10 @@ async def _async_ventilation_module_registers(
     """The raw registers of the ventilation modules found, by UnitId and
     the address of each block's first register, or the error reading it.
     Without a module found, the extract air temperature of each possible one
-    (which the module is found by), to tell why. Read with a single attempt,
-    as a controller without the module may not answer."""
+    (which the module is found by), to tell why."""
 
     async def read(address: int, count: int) -> list[int] | str:
-        try:
-            return await read_registers(
-                coordinator.unit, "holding", address, count, attempts=1
-            )
-        except ModbusError as err:
-            return f"{type(err).__name__}: {err}"
+        return await _async_read_raw(coordinator, address, count)
 
     found = found_ventilation_modules(entry.options)
     if not found:
@@ -105,7 +131,7 @@ async def async_get_config_entry_diagnostics(
         "device_id": entry.data.get(CONF_DEVICE_ID),
         "last_update_success": coordinator.last_update_success,
         "register_values": dict(coordinator.data or {}),
-        "solar_module_registers": await _async_solar_module_registers(coordinator),
+        "solar_module_registers": await _async_solar_module_registers(coordinator, entry),
         "ventilation_module_registers": await _async_ventilation_module_registers(
             coordinator, entry
         ),

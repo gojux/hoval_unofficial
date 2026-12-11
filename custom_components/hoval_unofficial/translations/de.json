@@ -146,7 +146,7 @@
   },
   "device": {
     "solar_module": {
-      "name": "{installation} Solarmodul"
+      "name": "{installation} Solarmodul{number}"
     },
     "buffer": {
       "name": "{installation} Puffer"

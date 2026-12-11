@@ -1525,22 +1525,62 @@ def temp_sensor_plausible(value: float | None) -> bool:
 
 
 # --------------------------------------------------------------------------
-# SOLAR MODULE (SOL)
+# SOLAR MODULES (SOL)
 #
-# The first solar module (SOL, UnitId 65) with its two collectors and four
-# solar storage tanks. Without the module, the controller answers its
-# registers with an error code.
+# Up to 16 solar modules (SOL, UnitId 65-80), each with two collectors and
+# four solar storage tanks. A module has a block of 86 registers with its
+# values (from 1 for UnitId 65, 86 further on for each following one) and a
+# block of 23 with its settings (from 29067, 23 further on likewise). Which
+# UnitId a solar module has depends on the installation, so all of them are
+# looked for. Without the module, the controller answers its registers with
+# an error code.
 # --------------------------------------------------------------------------
+
+SOLAR_UNIT_IDS: tuple[int, ...] = tuple(range(65, 81))
+SOLAR_BLOCK_SIZE = 86
+SOLAR_SETTINGS_BLOCK_SIZE = 23
+_SOLAR_BLOCK_START = 1
+_SOLAR_SETTINGS_BLOCK_START = 29067
 
 SOLAR_COLLECTOR = "collector"
 SOLAR_STORAGE = "storage"
+SOLAR_COLLECTOR_NUMBERS = (1, 2)
+SOLAR_STORAGE_NUMBERS = (1, 2, 3, 4)
 # Collector sensors (TKO, TKV) get far hotter and colder than a tank's.
 SOLAR_COLLECTOR_TEMP_RANGE = (-30.0, 300.0)
+
+SOLAR_STATUS_TRANSLATION_KEY = "solar_status"
+SOLAR_STATUS_UNKNOWN = "unknown"
+# "Status Solarregelung": raw register value -> enum sensor state; unlisted
+# values fall back to SOLAR_STATUS_UNKNOWN.
+SOLAR_STATUS_MAP: dict[int, str] = {
+    0: "off",
+    1: "charging",
+    2: "fault",
+    3: "warning",
+}
+SOLAR_STATUS_OPTIONS: list[str] = [*SOLAR_STATUS_MAP.values(), SOLAR_STATUS_UNKNOWN]
+
+# Addresses of collector 1 / 2 in the first module (UnitId 65), by
+# translation key; "solar_status" is the collector's status.
+_SOLAR_COLLECTOR_ADDRESSES: dict[str, tuple[int, int]] = {
+    "solar_collector_temp": (1, 2),
+    "solar_collector_flow_temp": (80, 84),
+    "solar_collector_return_temp": (81, 85),
+    "solar_collector_target_temp": (29083, 29084),
+    "solar_collector_power": (10, 5),
+    "solar_yield_total": (8, 3),
+    "solar_yield_partial": (29088, 29089),
+    "solar_pump_operating_hours": (6, 7),
+    "solar_pump_speed": (82, 86),
+    "solar_flow_rate": (79, 83),
+    SOLAR_STATUS_TRANSLATION_KEY: (69, 70),
+}
 
 
 @dataclass(frozen=True)
 class SolarSensor:
-    """A sensor of the solar module, of one of its collectors or storage
+    """A sensor of a solar module, of one of its collectors or storage
     tanks."""
 
     reg: RegisterDef
@@ -1555,211 +1595,224 @@ class SolarSensor:
     enabled: bool = True
 
 
-def _solar_temp_sensor(
-    part: str,
-    number: int,
-    translation_key: str,
-    address: int,
-    plausible_range: tuple[float, float] | None = None,
-) -> SolarSensor:
-    return SolarSensor(
-        RegisterDef(
-            key=f"{translation_key}_{number}",
-            name=f"{translation_key} {number}",
-            address=address,
-            scale=0.1,
-            precision=1,
-            unit="°C",
-            device_class="temperature",
+@dataclass(frozen=True)
+class SolarModule:
+    """The registers of a solar module (SOL), by its UnitId."""
+
+    unit_id: int
+    # First register of the module's blocks with its values
+    # (SOLAR_BLOCK_SIZE) and its settings (SOLAR_SETTINGS_BLOCK_SIZE).
+    block_address: int
+    settings_block_address: int
+    sensors: tuple[SolarSensor, ...]
+    # A collector's status ("Status Solarregelung"), in the order of
+    # SOLAR_COLLECTOR_NUMBERS.
+    status_regs: tuple[RegisterDef, ...]
+    # The first collector's sensor and the first storage tank's bottom one:
+    # a plausible value at either means the module is there.
+    probes: tuple[SolarSensor, ...]
+
+    @property
+    def registers(self) -> list[RegisterDef]:
+        return [*(sensor.reg for sensor in self.sensors), *self.status_regs]
+
+    def status_reg(self, collector: int) -> RegisterDef:
+        return self.status_regs[SOLAR_COLLECTOR_NUMBERS.index(collector)]
+
+
+def _solar_module(unit_id: int) -> SolarModule:
+    index = SOLAR_UNIT_IDS.index(unit_id)
+    block = _SOLAR_BLOCK_START + index * SOLAR_BLOCK_SIZE
+    settings = _SOLAR_SETTINGS_BLOCK_START + index * SOLAR_SETTINGS_BLOCK_SIZE
+
+    def address(first_module: int) -> int:
+        """The module's address of a register of the first module."""
+        if first_module >= _SOLAR_SETTINGS_BLOCK_START:
+            return settings + first_module - _SOLAR_SETTINGS_BLOCK_START
+        return block + first_module - _SOLAR_BLOCK_START
+
+    # Not enabled by default, so the first refresh doesn't read them on
+    # installations without the module.
+    def reg(key: str, number: int, first_module: int, **register: Any) -> RegisterDef:
+        return RegisterDef(
+            key=f"{key}_{unit_id}_{number}",
+            name=f"{key} {unit_id} {number}",
+            address=address(first_module),
             enabled_default=False,
-            # The setpoints have no range.
-            measured_temp=plausible_range is not None,
-        ),
-        translation_key,
-        part,
-        number,
-        plausible_range,
-    )
-
-
-def _solar_collector_sensors(number: int, addresses: dict[str, int]) -> list[SolarSensor]:
-    def sensor(translation_key: str, enabled: bool = True, **register: Any) -> SolarSensor:
-        return SolarSensor(
-            RegisterDef(
-                key=f"{translation_key}_{number}",
-                name=f"{translation_key} {number}",
-                address=addresses[translation_key],
-                enabled_default=False,
-                **register,
-            ),
-            translation_key,
-            SOLAR_COLLECTOR,
-            number,
-            enabled=enabled,
+            **register,
         )
 
     def temp(
-        translation_key: str, plausible_range: tuple[float, float] | None = None
+        part: str,
+        number: int,
+        key: str,
+        first_module: int,
+        plausible_range: tuple[float, float] | None = None,
     ) -> SolarSensor:
-        return _solar_temp_sensor(
-            SOLAR_COLLECTOR,
+        return SolarSensor(
+            reg(
+                key,
+                number,
+                first_module,
+                scale=0.1,
+                precision=1,
+                unit="°C",
+                device_class="temperature",
+                # The setpoints have no range.
+                measured_temp=plausible_range is not None,
+            ),
+            key,
+            part,
             number,
-            translation_key,
-            addresses[translation_key],
             plausible_range,
         )
 
-    return [
-        temp("solar_collector_temp", SOLAR_COLLECTOR_TEMP_RANGE),
-        temp("solar_collector_flow_temp", SOLAR_COLLECTOR_TEMP_RANGE),
-        temp("solar_collector_return_temp", TEMP_SENSOR_RANGE),
-        temp("solar_collector_target_temp"),
-        sensor(
-            "solar_collector_power",
-            scale=0.1,
-            precision=1,
-            unit="kW",
-            device_class="power",
-        ),
-        sensor(
-            "solar_yield_total",
-            data_type="int32",
-            precision=0,
-            unit="kWh",
-            device_class="energy",
-            state_class="total_increasing",
-        ),
-        # Can be reset on the controller.
-        sensor(
-            "solar_yield_partial",
-            enabled=False,
-            data_type="uint16",
-            precision=0,
-            unit="kWh",
-            device_class="energy",
-            state_class="total_increasing",
-        ),
-        sensor(
-            "solar_pump_operating_hours",
-            data_type="uint16",
-            precision=0,
-            unit="h",
-            device_class="duration",
-            state_class="total_increasing",
-            diagnostic=True,
-        ),
-        sensor("solar_pump_speed", data_type="uint16", precision=0, unit="%"),
-        sensor(
-            "solar_flow_rate",
-            scale=0.01,
-            precision=2,
-            unit="L/min",
-            device_class="volume_flow_rate",
-        ),
-    ]
+    def collector_sensors(number: int) -> list[SolarSensor]:
+        def first_module(key: str) -> int:
+            return _SOLAR_COLLECTOR_ADDRESSES[key][SOLAR_COLLECTOR_NUMBERS.index(number)]
 
+        def sensor(key: str, enabled: bool = True, **register: Any) -> SolarSensor:
+            return SolarSensor(
+                reg(key, number, first_module(key), **register),
+                key,
+                SOLAR_COLLECTOR,
+                number,
+                enabled=enabled,
+            )
 
-# Addresses of collector 1 / 2, by translation key; "solar_status" is the
-# collector's status (SOLAR_STATUS_REGISTERS).
-_SOLAR_COLLECTOR_ADDRESSES: dict[int, dict[str, int]] = {
-    number: dict(zip(keys, addresses))
-    for keys in [
-        (
-            "solar_collector_temp",
-            "solar_collector_flow_temp",
-            "solar_collector_return_temp",
-            "solar_collector_target_temp",
-            "solar_collector_power",
-            "solar_yield_total",
-            "solar_yield_partial",
-            "solar_pump_operating_hours",
-            "solar_pump_speed",
-            "solar_flow_rate",
-            "solar_status",
-        )
-    ]
-    for number, addresses in (
-        (1, (1, 80, 81, 29083, 10, 8, 29088, 6, 82, 79, 69)),
-        (2, (2, 84, 85, 29084, 5, 3, 29089, 7, 86, 83, 70)),
-    )
-}
-SOLAR_STORAGE_NUMBERS = (1, 2, 3, 4)
+        def collector_temp(
+            key: str, plausible_range: tuple[float, float] | None = None
+        ) -> SolarSensor:
+            return temp(SOLAR_COLLECTOR, number, key, first_module(key), plausible_range)
 
-SOLAR_SENSORS: list[SolarSensor] = [
-    *(
-        sensor
-        for number, addresses in _SOLAR_COLLECTOR_ADDRESSES.items()
-        for sensor in _solar_collector_sensors(number, addresses)
-    ),
-    *(
-        sensor
-        for number in SOLAR_STORAGE_NUMBERS
-        for sensor in (
-            _solar_temp_sensor(
+        return [
+            collector_temp("solar_collector_temp", SOLAR_COLLECTOR_TEMP_RANGE),
+            collector_temp("solar_collector_flow_temp", SOLAR_COLLECTOR_TEMP_RANGE),
+            collector_temp("solar_collector_return_temp", TEMP_SENSOR_RANGE),
+            collector_temp("solar_collector_target_temp"),
+            sensor(
+                "solar_collector_power",
+                scale=0.1,
+                precision=1,
+                unit="kW",
+                device_class="power",
+            ),
+            sensor(
+                "solar_yield_total",
+                data_type="int32",
+                precision=0,
+                unit="kWh",
+                device_class="energy",
+                state_class="total_increasing",
+            ),
+            # Can be reset on the controller.
+            sensor(
+                "solar_yield_partial",
+                enabled=False,
+                data_type="uint16",
+                precision=0,
+                unit="kWh",
+                device_class="energy",
+                state_class="total_increasing",
+            ),
+            sensor(
+                "solar_pump_operating_hours",
+                data_type="uint16",
+                precision=0,
+                unit="h",
+                device_class="duration",
+                state_class="total_increasing",
+                diagnostic=True,
+            ),
+            sensor("solar_pump_speed", data_type="uint16", precision=0, unit="%"),
+            sensor(
+                "solar_flow_rate",
+                scale=0.01,
+                precision=2,
+                unit="L/min",
+                device_class="volume_flow_rate",
+            ),
+        ]
+
+    def storage_sensors(number: int) -> list[SolarSensor]:
+        return [
+            temp(
                 SOLAR_STORAGE,
                 number,
                 "solar_storage_bottom",
                 69 + 2 * number,
                 TEMP_SENSOR_RANGE,
             ),
-            _solar_temp_sensor(
+            temp(
                 SOLAR_STORAGE,
                 number,
                 "solar_storage_top",
                 70 + 2 * number,
                 TEMP_SENSOR_RANGE,
             ),
-            _solar_temp_sensor(
-                SOLAR_STORAGE, number, "solar_storage_setpoint", 29078 + number
-            ),
-        )
-    ),
-]
+            temp(SOLAR_STORAGE, number, "solar_storage_setpoint", 29078 + number),
+        ]
 
-# A collector's status ("Status Solarregelung"), by the collector's number.
-SOLAR_STATUS_TRANSLATION_KEY = "solar_status"
-SOLAR_STATUS_REGISTERS: dict[int, RegisterDef] = {
-    number: RegisterDef(
-        key=f"{SOLAR_STATUS_TRANSLATION_KEY}_{number}",
-        name=f"{SOLAR_STATUS_TRANSLATION_KEY} {number}",
-        address=addresses[SOLAR_STATUS_TRANSLATION_KEY],
-        data_type="uint16",
-        enabled_default=False,
+    collectors = [collector_sensors(number) for number in SOLAR_COLLECTOR_NUMBERS]
+    storages = [storage_sensors(number) for number in SOLAR_STORAGE_NUMBERS]
+    return SolarModule(
+        unit_id=unit_id,
+        block_address=block,
+        settings_block_address=settings,
+        sensors=tuple(sensor for part in (*collectors, *storages) for sensor in part),
+        status_regs=tuple(
+            reg(
+                SOLAR_STATUS_TRANSLATION_KEY,
+                number,
+                _SOLAR_COLLECTOR_ADDRESSES[SOLAR_STATUS_TRANSLATION_KEY][position],
+                data_type="uint16",
+            )
+            for position, number in enumerate(SOLAR_COLLECTOR_NUMBERS)
+        ),
+        probes=(collectors[0][0], storages[0][0]),
     )
-    for number, addresses in _SOLAR_COLLECTOR_ADDRESSES.items()
-}
-SOLAR_STATUS_UNKNOWN = "unknown"
-# Raw register value -> enum sensor state; unlisted values fall back to
-# SOLAR_STATUS_UNKNOWN.
-SOLAR_STATUS_MAP: dict[int, str] = {
-    0: "off",
-    1: "charging",
-    2: "fault",
-    3: "warning",
-}
-SOLAR_STATUS_OPTIONS: list[str] = [*SOLAR_STATUS_MAP.values(), SOLAR_STATUS_UNKNOWN]
 
+
+SOLAR_MODULES: dict[int, SolarModule] = {
+    unit_id: _solar_module(unit_id) for unit_id in SOLAR_UNIT_IDS
+}
 SOLAR_REGISTERS: list[RegisterDef] = [
-    *(sensor.reg for sensor in SOLAR_SENSORS),
-    *SOLAR_STATUS_REGISTERS.values(),
+    reg for module in SOLAR_MODULES.values() for reg in module.registers
 ]
 
-# Options storage keys: whether the solar module was found, and the keys of
-# its optional temperature sensors that showed a plausible value. Both are
-# read when the integration starts (if not stored yet) and whenever the
+# Options storage keys: the UnitIds of the solar modules found, and the keys
+# of their optional temperature sensors that showed a plausible value. Both
+# are read when the integration starts (if not stored yet) and whenever the
 # experimental functions are opened.
-CONF_SOLAR_MODULE = "solar_module"
-# The solar module's device, in the device identifier and as the device's
-# translation key.
-SOLAR_MODULE_DEVICE = "solar_module"
+CONF_SOLAR_MODULES = "solar_modules"
 CONF_SOLAR_SENSORS = "solar_sensors"
-# The module is there if either of these sensors is found: the first
-# collector's and the first storage tank's bottom one.
-SOLAR_MODULE_PROBE_KEYS = ("solar_collector_temp_1", "solar_storage_bottom_1")
+
+
+def solar_module_key(unit_id: int) -> str:
+    """The module of a solar thermal system, in its device identifier."""
+    return f"solar_module_{unit_id}"
+
+
+def found_solar_modules(options: Mapping[str, Any]) -> list[SolarModule]:
+    """The solar modules found."""
+    return [
+        SOLAR_MODULES[unit_id]
+        for unit_id in options.get(CONF_SOLAR_MODULES, ())
+        if unit_id in SOLAR_MODULES
+    ]
+
+
+def solar_device_placeholders(options: Mapping[str, Any], unit_id: int) -> dict[str, str]:
+    """Placeholders of a solar module's device name: its number among the
+    modules found, only if there are several."""
+    found = [module.unit_id for module in found_solar_modules(options)]
+    if len(found) > 1 and unit_id in found:
+        return {"number": f" {found.index(unit_id) + 1}"}
+    return {"number": ""}
 
 
 def solar_sensor_plausible(sensor: SolarSensor, value: float | None) -> bool:
-    """Whether an optional temperature sensor of the solar module is fitted:
+    """Whether an optional temperature sensor of a solar module is fitted:
     its register shows a value other than 0 within the sensor's range."""
     return (
         sensor.plausible_range is not None
@@ -1769,31 +1822,33 @@ def solar_sensor_plausible(sensor: SolarSensor, value: float | None) -> bool:
     )
 
 
-def found_solar_parts(options: Mapping[str, Any], part: str) -> list[int]:
+def found_solar_parts(
+    options: Mapping[str, Any], module: SolarModule, part: str
+) -> list[int]:
     """The numbers of a found solar module's collectors or storage tanks
     (`part`) that get entities: the first one always, another one if one of
     its temperature sensors was found."""
-    if not options.get(CONF_SOLAR_MODULE):
-        return []
     found = set(options.get(CONF_SOLAR_SENSORS, ()))
     return sorted(
         {1}
         | {
             sensor.number
-            for sensor in SOLAR_SENSORS
+            for sensor in module.sensors
             if sensor.part == part and sensor.reg.key in found
         }
     )
 
 
-def offered_solar_sensors(options: Mapping[str, Any]) -> list[SolarSensor]:
-    """The sensors of the found solar module's collectors and storage tanks
+def offered_solar_sensors(
+    options: Mapping[str, Any], module: SolarModule
+) -> list[SolarSensor]:
+    """The sensors of a found solar module's collectors and storage tanks
     (see found_solar_parts)."""
     numbers = {
-        part: found_solar_parts(options, part)
+        part: found_solar_parts(options, module, part)
         for part in (SOLAR_COLLECTOR, SOLAR_STORAGE)
     }
-    return [sensor for sensor in SOLAR_SENSORS if sensor.number in numbers[sensor.part]]
+    return [sensor for sensor in module.sensors if sensor.number in numbers[sensor.part]]
 
 
 def solar_sensor_enabled(options: Mapping[str, Any], sensor: SolarSensor) -> bool:
@@ -1805,11 +1860,16 @@ def solar_sensor_enabled(options: Mapping[str, Any], sensor: SolarSensor) -> boo
 
 
 def solar_translation(
-    options: Mapping[str, Any], part: str, number: int, translation_key: str
+    options: Mapping[str, Any],
+    module: SolarModule,
+    part: str,
+    number: int,
+    translation_key: str,
 ) -> tuple[str, dict[str, str]]:
     """Translation key and placeholders of a solar entity. Its name only
-    tells the collector's or storage tank's number if there are several."""
-    several = len(found_solar_parts(options, part)) > 1
+    tells the collector's or storage tank's number if the module has
+    several."""
+    several = len(found_solar_parts(options, module, part)) > 1
     return translation_key, {"number": f" {number}" if several else ""}
 
 

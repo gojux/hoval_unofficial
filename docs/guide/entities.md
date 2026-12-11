@@ -81,9 +81,9 @@ shown again.
 The integration's entities belong to the device of the controller, named
 as you named the integration. A module with its own address on the
 controller's bus gets a device of its own, connected through the
-controller's: each buffer module (**… Buffer**), the solar module
-(**… Solar module**) and each ventilation module (**… Ventilation**,
-numbered if there are several). A module's device is named after the
+controller's: each buffer module (**… Buffer**), each solar module
+(**… Solar module**) and each ventilation module (**… Ventilation**),
+the latter two numbered if there are several. A module's device is named after the
 controller's device; if you rename the controller's device, the module's
 device follows after the next restart or reload, unless you renamed it
 yourself. A module's device is put into the controller's area when it is
@@ -110,8 +110,8 @@ devices are named **… Heating buffer** and **… Cooling buffer**.
 ## Solar module
 
 For an installation with a solar thermal system on a TopTronic E solar
-module (SOL, the first one, UnitId 65), the integration shows the module's
-values as sensors on the module's device **… Solar module**:
+module (SOL, UnitId 65–80), the integration shows the module's values as
+sensors on the module's device **… Solar module**:
 
 - per **collector** (up to two): its temperature, flow, return and target
   temperature, current power, total and partial yield, the solar pump's
@@ -120,9 +120,11 @@ values as sensors on the module's device **… Solar module**:
 - per **solar storage tank** (up to four): its temperature at the bottom
   and at the top, and its setpoint
 
-The integration looks for the module when it is set up and whenever the
-experimental functions are opened; without one, there are no solar
-entities. The first collector and storage tank always get their sensors; a
+The integration looks for the module at each of its 16 possible addresses
+when it is set up and whenever the experimental functions are opened;
+without one, there are no solar entities. Several solar modules each get a
+device, numbered in the order of their addresses (**… Solar module 1**).
+The first collector and storage tank always get their sensors; a
 further one only if one of its temperature sensors shows a value, and the
 entities are then numbered (**Collector 2 …**). A temperature sensor
 that shows no value is created disabled, so you can still enable it, and

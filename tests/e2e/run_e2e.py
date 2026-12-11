@@ -65,16 +65,16 @@ BUFFER_MODULE_143_TEMP = 17386
 # Suffixes that don't match the heating buffer's entities too.
 BUFFER_MODULE_SENSOR = "_pump_buffer_temperature_top"
 BUFFER_MODULE_SENSOR_BOTTOM = "_pump_buffer_temperature_bottom"
-# Solar module (SOL UnitId 65): collector 1 / 2 temperature, collector 1
-# power, total yield (high / low word), status and flow rate, storage tank 1
-# bottom temperature.
-SOLAR_COLLECTOR_TEMP = 1
-SOLAR_COLLECTOR_2_TEMP = 2
-SOLAR_COLLECTOR_POWER = 10
-SOLAR_YIELD_TOTAL = (8, 9)
-SOLAR_STATUS = 69
-SOLAR_FLOW_RATE = 79
-SOLAR_STORAGE_BOTTOM = 71
+# Solar module (SOL UnitId 80, the last possible one): collector 1 / 2
+# temperature, collector 1 power, total yield (high / low word), status and
+# flow rate, storage tank 1 bottom temperature.
+SOLAR_COLLECTOR_TEMP = 1291
+SOLAR_COLLECTOR_2_TEMP = 1292
+SOLAR_COLLECTOR_POWER = 1300
+SOLAR_YIELD_TOTAL = (1298, 1299)
+SOLAR_STATUS = 1359
+SOLAR_FLOW_RATE = 1369
+SOLAR_STORAGE_BOTTOM = 1361
 # Ventilation module (HV UnitId 520): operating mode, airflow in "Constant",
 # status and extract air temperature.
 VENTILATION_MODE = 23622
@@ -928,7 +928,7 @@ def entry_devices(token: str, entry_id: str) -> list[dict]:
 
 
 def entry_device(token: str, entry_id: str, module: str | None = None) -> dict | None:
-    """The installation's device, or a module's (e.g. "solar_module")."""
+    """The installation's device, or a module's (e.g. "solar_module_80")."""
     identifier = entry_id if module is None else f"{entry_id}_{module}"
     return next(
         (
@@ -955,8 +955,9 @@ def check_module_device(token: str, entry_id: str, module: str, name: str) -> di
 
 
 def check_solar_module(token: str, entry_id: str) -> None:
-    """The solar module's registers read 0 on the simulator, so no module
-    is found; it is found when the experimental functions are saved."""
+    """The solar modules' registers read 0 on the simulator, so no module
+    is found; one is found at its UnitId when the experimental functions are
+    saved."""
 
     def options() -> dict:
         return request(
@@ -984,7 +985,7 @@ def check_solar_module(token: str, entry_id: str) -> None:
             if "_solar_" in entity["entity_id"]
         ]
 
-    if options().get("solar_module") is not False:
+    if options().get("solar_modules") != []:
         raise SystemExit(f"A solar module was found although there is none: {options()}")
     if registered_solar_entities():
         raise SystemExit("Solar entities exist without a solar module")
@@ -1020,11 +1021,16 @@ def check_solar_module(token: str, entry_id: str) -> None:
     dump = request("GET", f"/api/diagnostics/config_entry/{entry_id}", token=token)[
         "data"
     ]["solar_module_registers"]
-    if dump["1"][0] != 853 or dump["69"][2] != 412:
+    if dump != {"80": dump["80"]} or (
+        dump["80"][str(SOLAR_COLLECTOR_TEMP)][0] != 853
+        or dump["80"][str(SOLAR_STATUS)][2] != 412
+    ):
         raise SystemExit(f"Diagnostics lack the solar module's registers: {dump}")
-    print("OK: the solar module is found and its sensors are shown")
+    if options().get("solar_modules") != [80]:
+        raise SystemExit(f"The solar module wasn't found at UnitId 80: {options()}")
+    print("OK: the solar module is found at its UnitId and its sensors are shown")
 
-    device = check_module_device(token, entry_id, "solar_module", "Solar module")
+    device = check_module_device(token, entry_id, "solar_module_80", "Solar module")
     elsewhere = [
         entity["entity_id"]
         for entity in registered_solar_entities()
@@ -1046,9 +1052,9 @@ def check_solar_module(token: str, entry_id: str) -> None:
     if not name.endswith("Solar module Collector 1 temperature"):
         raise SystemExit(f"The first of two collectors isn't numbered: {name}")
     if sorted(options().get("solar_sensors", [])) != [
-        "solar_collector_temp_1",
-        "solar_collector_temp_2",
-        "solar_storage_bottom_1",
+        "solar_collector_temp_80_1",
+        "solar_collector_temp_80_2",
+        "solar_storage_bottom_80_1",
     ]:
         raise SystemExit(f"Solar sensors detected wrongly: {options()}")
     print("OK: a second solar collector is found and numbered")
