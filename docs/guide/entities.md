@@ -118,7 +118,9 @@ sensors on the module's device **… Solar module**:
 - per **collector** (up to two): its temperature, flow, return and target
   temperature, current power, total and partial yield, the solar pump's
   operating hours and speed, the solar circuit's flow rate, and the status
-  of the solar control ("Off", "Charging", "Fault", "Warning / info")
+  of the solar control ("Off", "Charging", "Fault", "Warning / info"). The
+  flow rate is created disabled, because the flow sensor is optional;
+  enable it if your installation has one
 - per **solar storage tank** (up to four): its temperature at the bottom
   and at the top, and its setpoint
 

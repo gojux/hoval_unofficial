@@ -1735,12 +1735,15 @@ def _solar_module(unit_id: int) -> SolarModule:
                 diagnostic=True,
             ),
             sensor("solar_pump_speed", data_type="uint16", precision=0, unit="%"),
+            # The flow sensor is an optional accessory; without one the
+            # register reads 0, which a stopped pump does as well.
             sensor(
                 "solar_flow_rate",
                 scale=0.01,
                 precision=2,
                 unit="L/min",
                 device_class="volume_flow_rate",
+                enabled=False,
             ),
         ]
 

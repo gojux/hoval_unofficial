@@ -73,7 +73,6 @@ SOLAR_COLLECTOR_2_TEMP = 1292
 SOLAR_COLLECTOR_POWER = 1300
 SOLAR_YIELD_TOTAL = (1298, 1299)
 SOLAR_STATUS = 1359
-SOLAR_FLOW_RATE = 1369
 SOLAR_STORAGE_BOTTOM = 1361
 # Ventilation module (HV UnitId 520): operating mode, airflow in "Constant",
 # status and extract air temperature.
@@ -997,19 +996,18 @@ def check_solar_module(token: str, entry_id: str) -> None:
     write_sim(SOLAR_YIELD_TOTAL[0], 1)
     write_sim(SOLAR_YIELD_TOTAL[1], 4464)
     write_sim(SOLAR_STATUS, 1)
-    write_sim(SOLAR_FLOW_RATE, 345)
     submit_form(token, open_options_step(token, entry_id, "experimental"), {})
     collector = "_solar_module_collector_temperature"
     wait_for_attribute(token, collector, reads(85.3))
     wait_for_attribute(token, "_solar_module_storage_tank_temperature_bottom", reads(41.2))
     wait_for_attribute(token, "_solar_module_collector_power", reads(2.7))
     wait_for_attribute(token, "_solar_module_collector_total_yield", reads(70000))
-    wait_for_attribute(token, "_solar_circuit_flow_rate", reads(3.45))
     wait_for_attribute(token, "_solar_control_status", lambda s: s["state"] == "charging")
     ids = entity_ids()
     for disabled in (
         "_solar_module_storage_tank_temperature_top",
         "_solar_module_collector_partial_yield",
+        "_solar_circuit_flow_rate",
     ):
         if any(i.endswith(disabled) for i in ids):
             raise SystemExit(f"{disabled} is enabled")

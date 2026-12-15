@@ -58,6 +58,7 @@ def test_module_addresses() -> None:
     assert sensor_reg(MODULE, "solar_collector_power").address == 1300
     assert sensor_reg(MODULE, "solar_storage_bottom").address == 1361
     assert sensor_reg(MODULE, "solar_pump_speed", 2).address == 1376
+    assert sensor_reg(MODULE, "solar_flow_rate").address == 1369
     assert sensor_reg(MODULE, "solar_storage_setpoint").address == 29424
     assert sensor_reg(MODULE, "solar_yield_partial", 2).address == 29434
     assert MODULE.status_reg(1).address == 1359
@@ -99,8 +100,9 @@ async def test_solar_module_found_at_its_unit_id(
     assert state(MODULE.status_reg(1)) == "charging"
 
     registry = er.async_get(hass)
-    top = entity_id(hass, entry, sensor_reg(MODULE, "solar_storage_top"))
-    assert registry.async_get(top).disabled
+    for key in ("solar_storage_top", "solar_flow_rate"):
+        disabled = entity_id(hass, entry, sensor_reg(MODULE, key))
+        assert registry.async_get(disabled).disabled
     assert entity_id(hass, entry, sensor_reg(MODULE, "solar_collector_temp", 2)) is None
     assert entity_id(hass, entry, sensor_reg(FIRST_MODULE, "solar_collector_temp")) is None
 

@@ -167,12 +167,14 @@ higher for 1–86 and 23 higher for 29067–29089, e.g. the first collector's
 temperature at 87 for UnitId 66 and at 1291 for UnitId 80. Which UnitId a
 solar module has depends on the installation, so the integration looks at
 all 16. It is 64 plus the number the controller's display shows for the
-module under "Service", e.g. 80 for "TTE-SOL (16)".
+module under "Service", e.g. 80 for "TTE-SOL (16)", the solar module's
+default according to Hoval.
 
 `y (1)` = checked by a user on an installation with a solar module at
 UnitId 80, for collector 1 and storage tank 1 only; of the status values,
 only "charging" has been seen. The flow rate read 0 there while the pump was
-running, so its scale is still open.
+running, so its scale is still open. The flow sensor is optional according
+to Hoval, so the flow rate is created disabled.
 
 Read when the integration starts and when the experimental functions are
 opened, for each of the 16 modules: a value other than 0 within -30 to
