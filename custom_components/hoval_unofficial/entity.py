@@ -13,6 +13,7 @@ from .const import (
     DOMAIN,
     buffer_module_device_translation,
     buffer_module_key,
+    module_model_id,
     solar_device_placeholders,
     solar_module_key,
     ventilation_device_placeholders,
@@ -62,6 +63,7 @@ def module_device_info(
     module: str,
     translation_key: str,
     model: str,
+    model_id: str,
     placeholders: dict[str, str] | None = None,
 ) -> DeviceInfo:
     """The device of a module with its own UnitId on the controller's bus,
@@ -70,7 +72,8 @@ def module_device_info(
     module, e.g. "<controller's device> Solar module", with further
     `placeholders` of its translation. Home Assistant sets the name again on
     every start, so it follows a renamed controller after a reload; a name
-    the user gave the module's device stays."""
+    the user gave the module's device stays. `model_id` tells which module
+    it is (see module_model_id)."""
     installation = installation_device(hass, entry)
     return DeviceInfo(
         identifiers={(DOMAIN, module_device_identifier(entry, module))},
@@ -81,6 +84,7 @@ def module_device_info(
         },
         manufacturer=MANUFACTURER,
         model=model,
+        model_id=model_id,
         via_device_id=installation.id,
     )
 
@@ -94,7 +98,8 @@ def buffer_module_device_info(
         entry,
         buffer_module_key(unit_id),
         buffer_module_device_translation(entry.options, unit_id),
-        "Buffer module (PS)",
+        "Buffer module",
+        module_model_id("PS", unit_id),
     )
 
 
@@ -108,7 +113,8 @@ def solar_module_device_info(
         entry,
         solar_module_key(unit_id),
         "solar_module",
-        "Solar module (SOL)",
+        "Solar module",
+        module_model_id("SOL", unit_id),
         solar_device_placeholders(entry.options, unit_id),
     )
 
@@ -123,7 +129,8 @@ def ventilation_device_info(
         entry,
         ventilation_module_key(unit_id),
         "ventilation",
-        "Ventilation module (HV)",
+        "Ventilation module",
+        module_model_id("HV", unit_id),
         ventilation_device_placeholders(entry.options, unit_id),
     )
 

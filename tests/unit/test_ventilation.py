@@ -130,6 +130,7 @@ async def test_ventilation_module_found(
 
     device = dr.async_get(hass).async_get(registry.async_get(fan_id(hass, entry)).device_id)
     assert device.name == "Heat Pump Ventilation"
+    assert (device.model, device.model_id) == ("Ventilation module", "HV 8")
     assert device.via_device_id is not None
     assert registry.async_get(extract_air).device_id == device.id
 
@@ -264,6 +265,7 @@ async def test_module_device_named_after_controller(
     installation = entry_device(hass, entry, entry.entry_id)
     buffer = entry_device(hass, entry, f"{entry.entry_id}_buffer_module_143")
     assert buffer.name == "Heat Pump Buffer"
+    assert (buffer.model, buffer.model_id) == ("Buffer module", "PS 15")
 
     devices.async_update_device(installation.id, name_by_user="Hoval Twin 22")
     await hass.config_entries.async_reload(entry.entry_id)

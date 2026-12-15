@@ -1485,6 +1485,16 @@ CONF_BUFFER_MODULE = "buffer_module"
 BUFFER_MODULE_ROLES: dict[int, str] = {142: "cooling_buffer", 143: "heating_buffer"}
 
 
+# UnitId of the first module of a type, by Hoval's abbreviation.
+MODULE_FIRST_UNIT_IDS: dict[str, int] = {"SOL": 65, "PS": 129, "HV": 513}
+
+
+def module_model_id(module_type: str, unit_id: int) -> str:
+    """A module's abbreviation and number as on the controller's display,
+    e.g. "SOL 16" ("TTE-SOL (16)") for UnitId 80."""
+    return f"{module_type} {unit_id - MODULE_FIRST_UNIT_IDS[module_type] + 1}"
+
+
 def buffer_module_key(unit_id: int) -> str:
     """Options storage key for whether the buffer module was found."""
     return f"buffer_module_{unit_id}"

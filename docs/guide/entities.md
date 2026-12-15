@@ -83,7 +83,9 @@ as you named the integration. A module with its own address on the
 controller's bus gets a device of its own, connected through the
 controller's: each buffer module (**… Buffer**), each solar module
 (**… Solar module**) and each ventilation module (**… Ventilation**),
-the latter two numbered if there are several. A module's device is named after the
+the latter two numbered if there are several. The device information shows
+which module it is, e.g. "Solar module (SOL 16)" for the one the controller's
+display lists as "TTE-SOL (16)". A module's device is named after the
 controller's device; if you rename the controller's device, the module's
 device follows after the next restart or reload, unless you renamed it
 yourself. A module's device is put into the controller's area when it is
@@ -130,8 +132,9 @@ entities are then numbered (**Collector 2 …**). A temperature sensor
 that shows no value is created disabled, so you can still enable it, and
 so is the partial yield.
 
-These sensors haven't been checked on a real installation yet (see
-[REGISTERS.md](../../REGISTERS.md)); reports are welcome. The entry's diagnostics
+Most of these sensors have been checked on an installation with one
+collector and one storage tank; which ones haven't is listed in
+[REGISTERS.md](../../REGISTERS.md), and reports are welcome. The entry's diagnostics
 download (three-dot menu → **Download diagnostics**) contains the module's
 raw registers for that.
 

@@ -84,8 +84,9 @@ integration. For installation and usage as an end user, see
   (`solar_module_device_info`, numbered by `solar_device_placeholders` only
   if there are several) and each found ventilation module
   (`ventilation_device_info`, numbered by `ventilation_device_placeholders`
-  likewise). A module's device is named through its
-  translation key, with the controller's device's name (the user's, if
+  likewise). A module device's model ID is the module's abbreviation and
+  number on the controller's display (`module_model_id`, e.g. "SOL 16"). A
+  module's device is named through its translation key, with the controller's device's name (the user's, if
   renamed) as the `installation` placeholder, set again on every start; its
   entities are named without the module's name. A module device first
   created on a start gets the controller's device's area

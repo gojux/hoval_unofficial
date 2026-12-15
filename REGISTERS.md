@@ -22,8 +22,9 @@ high word first.
   `y` = checked and works, `–` = not checked yet, `n` = checked and doesn't
   work as documented.
 
-Only one installation (TopTronic E with a heat pump) has been used for
-verification so far. Reports from other installations, especially ones that
+One installation (TopTronic E with a heat pump) has been used for
+verification, and a second one for the solar module. Reports from other
+installations, especially ones that
 cool, have a buffer module (PS) or heating circuits on an extension module
 (HKWW), are welcome.
 
@@ -165,9 +166,13 @@ solar storage tanks 1–4. The table lists the addresses of the first module
 higher for 1–86 and 23 higher for 29067–29089, e.g. the first collector's
 temperature at 87 for UnitId 66 and at 1291 for UnitId 80. Which UnitId a
 solar module has depends on the installation, so the integration looks at
-all 16. A user reported the collector temperature of their installation at
-1291; none of the other registers has been checked on a real installation
-yet.
+all 16. It is 64 plus the number the controller's display shows for the
+module under "Service", e.g. 80 for "TTE-SOL (16)".
+
+`y (1)` = checked by a user on an installation with a solar module at
+UnitId 80, for collector 1 and storage tank 1 only; of the status values,
+only "charging" has been seen. The flow rate read 0 there while the pump was
+running, so its scale is still open.
 
 Read when the integration starts and when the experimental functions are
 opened, for each of the 16 modules: a value other than 0 within -30 to
@@ -186,20 +191,20 @@ the first collector of UnitId 80.
 
 | Addresses | Key | Datapoint (Hoval) | Type | Scale | Access | Verified |
 |---|---|---|---|---|---|---|
-| 1 / 2 | `solar_collector_temp_65_1` / `_2` | TKO1 / TKO2 Kollektor Temperatur | S16 | 0.1 | R | – |
+| 1 / 2 | `solar_collector_temp_65_1` / `_2` | TKO1 / TKO2 Kollektor Temperatur | S16 | 0.1 | R | y (1) |
 | 80 / 84 | `solar_collector_flow_temp_65_1` / `_2` | TKV Kollektorvorlauf Temp. | S16 | 0.1 | R | – |
 | 81 / 85 | `solar_collector_return_temp_65_1` / `_2` | TKR Kollektorruecklauf Temp. | S16 | 0.1 | R | – |
-| 29083 / 29084 | `solar_collector_target_temp_65_1` / `_2` | Akt. Soll Kollektor Temp. | S16 | 0.1 | R | – |
-| 10 / 5 | `solar_collector_power_65_1` / `_2` | Kollektorleistung aktuell | S16 | 0.1 kW | R | – |
-| 8 / 3 | `solar_yield_total_65_1` / `_2` | Gesamtertrag Kollektor | S32 | 1 kWh | R | – |
+| 29083 / 29084 | `solar_collector_target_temp_65_1` / `_2` | Akt. Soll Kollektor Temp. | S16 | 0.1 | R | y (1) |
+| 10 / 5 | `solar_collector_power_65_1` / `_2` | Kollektorleistung aktuell | S16 | 0.1 kW | R | y (1) |
+| 8 / 3 | `solar_yield_total_65_1` / `_2` | Gesamtertrag Kollektor | S32 | 1 kWh | R | y (1) |
 | 29088 / 29089 | `solar_yield_partial_65_1` / `_2` | Teilertrag Kollektor | U16 | 1 kWh | R | – |
 | 6 / 7 | `solar_pump_operating_hours_65_1` / `_2` | Betriebsstunden PS Pumpe Solar | U16 | 1 h | R | – |
-| 82 / 86 | `solar_pump_speed_65_1` / `_2` | PS akt. Drehzahl Pumpe Solar | U8 | 1 % | R | – |
+| 82 / 86 | `solar_pump_speed_65_1` / `_2` | PS akt. Drehzahl Pumpe Solar | U8 | 1 % | R | y (1) |
 | 79 / 83 | `solar_flow_rate_65_1` / `_2` | VSol Volumenstrom Solarkreis | S16 | 0.01 L/min | R | – |
-| 69 / 70 | `solar_status_65_1` / `_2` | Status Solarregelung | U8 | enum | R | – |
-| 71 / 73 / 75 / 77 | `solar_storage_bottom_65_1` … `_4` | TU Speicher unten Temp. | S16 | 0.1 | R | – |
+| 69 / 70 | `solar_status_65_1` / `_2` | Status Solarregelung | U8 | enum | R | y (1) |
+| 71 / 73 / 75 / 77 | `solar_storage_bottom_65_1` … `_4` | TU Speicher unten Temp. | S16 | 0.1 | R | y (1) |
 | 72 / 74 / 76 / 78 | `solar_storage_top_65_1` … `_4` | TO Speicher oben Temp. | S16 | 0.1 | R | – |
-| 29079–29082 | `solar_storage_setpoint_65_1` … `_4` | Solltemperatur Speicher | S16 | 0.1 | R/W (only read) | – |
+| 29079–29082 | `solar_storage_setpoint_65_1` … `_4` | Solltemperatur Speicher | S16 | 0.1 | R/W (only read) | y (1) |
 
 Status of the solar control: 0 = off, 1 = charging, 2 = fault, 3 = warning
 / info.

@@ -106,6 +106,7 @@ async def test_solar_module_found_at_its_unit_id(
 
     device = device_of(hass, entry, sensor_reg(MODULE, "solar_collector_temp"))
     assert device.name == "Heat Pump Solar module"
+    assert (device.model, device.model_id) == ("Solar module", "SOL 16")
     assert (DOMAIN, f"{entry.entry_id}_solar_module_80") in device.identifiers
     assert device.via_device_id is not None
     assert device_of(hass, entry, MODULE.status_reg(1)).id == device.id
