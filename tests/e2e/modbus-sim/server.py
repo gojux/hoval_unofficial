@@ -10,8 +10,8 @@ none).
 """
 import asyncio
 
-from pymodbus.datastore import ModbusDeviceContext, ModbusSequentialDataBlock, ModbusServerContext
 from pymodbus.server import StartAsyncTcpServer
+from pymodbus.simulator import DataType, SimData, SimDevice
 
 REGISTER_COUNT = 65536
 UNIT_ID = 1
@@ -19,27 +19,38 @@ SILENT_FIRST = 65000
 SILENT_LAST = 65001
 READ_FUNCTION_CODES = (3, 4)
 
+silent_range = {SILENT_FIRST: 0, SILENT_LAST: 0}
 
-class DeviceContext(ModbusDeviceContext):
-    """Device context leaving reads of the silent range unanswered."""
 
-    async def async_getValues(self, func_code, address, count=1):
-        if func_code in READ_FUNCTION_CODES:
-            first, last = self.getValues(3, SILENT_FIRST, 2)
-            if first and address <= last and address + count - 1 >= first:
-                await asyncio.Event().wait()
-        return await super().async_getValues(func_code, address, count)
+async def on_request(function_code, start_address, address, count, registers, set_values):
+    """Keep track of the silent range and leave reads of it unanswered."""
+    if set_values is not None:
+        for written, value in enumerate(set_values, address):
+            if written in silent_range:
+                silent_range[written] = value
+    elif function_code in READ_FUNCTION_CODES:
+        first, last = silent_range[SILENT_FIRST], silent_range[SILENT_LAST]
+        if first and address <= last and address + count - 1 >= first:
+            await asyncio.Event().wait()
+
+
+def bits() -> list[SimData]:
+    return [SimData(0, values=[False] * REGISTER_COUNT, datatype=DataType.BITS)]
+
+
+def registers() -> list[SimData]:
+    return [SimData(0, values=[0] * REGISTER_COUNT, datatype=DataType.REGISTERS)]
 
 
 async def main() -> None:
-    device = DeviceContext(
-        di=ModbusSequentialDataBlock(0, [0] * REGISTER_COUNT),
-        co=ModbusSequentialDataBlock(0, [0] * REGISTER_COUNT),
-        hr=ModbusSequentialDataBlock(0, [0] * REGISTER_COUNT),
-        ir=ModbusSequentialDataBlock(0, [0] * REGISTER_COUNT),
+    # Coils, discrete inputs, holding registers and input registers, each
+    # with addresses of its own.
+    device = SimDevice(
+        UNIT_ID,
+        simdata=(bits(), bits(), registers(), registers()),
+        action=on_request,
     )
-    context = ModbusServerContext(devices={UNIT_ID: device}, single=False)
-    await StartAsyncTcpServer(context=context, address=("0.0.0.0", 502))
+    await StartAsyncTcpServer(device, address=("0.0.0.0", 502))
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Start Home Assistant and Modbus simulator
         run: docker compose -f tests/e2e/docker-compose.yml up -d --build
